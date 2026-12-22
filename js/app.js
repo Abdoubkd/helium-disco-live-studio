@@ -5,6 +5,7 @@ import { DiscoAudioEngine } from './audio-engine.js';
 import { DiscoVisuals3D, VISUAL_THEMES } from './visuals-3d.js';
 import { HeliumToolExecutor, STUDIO_PRESETS, parseNotesText } from './tools-api.js';
 import { HumDetector } from './hum-detector.js';
+import { VoiceMicController } from './voice-mic.js';
 
 const TRACK_ORDER = ['kick', 'clap', 'hat', 'openhat', 'perc', 'arp'];
 const KEYBOARD_NOTES = ['A4', 'B4', 'C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'C4', 'D4', 'E4', 'G4'];
@@ -14,6 +15,11 @@ const els = {
   btnTransport: document.getElementById('btn-transport'),
   transportIcon: document.getElementById('transport-icon'),
   transportLabel: document.getElementById('transport-label'),
+  btnVoiceMic: document.getElementById('btn-voice-mic'),
+  voiceMicLabel: document.getElementById('voice-mic-label'),
+  micMeterFill: document.getElementById('mic-meter-fill'),
+  btnVoiceLang: document.getElementById('btn-voice-lang'),
+  btnDockMic: document.getElementById('btn-dock-mic'),
   readoutBpm: document.getElementById('readout-bpm'),
   readoutKey: document.getElementById('readout-key'),
   readoutChord: document.getElementById('readout-chord'),
@@ -84,6 +90,40 @@ const tools = new HeliumToolExecutor(audio, visuals, {
 const humDetector = new HumDetector((note, _freq, allNotes) => {
   els.humNotesInput.value = allNotes.join(' ');
   showFeedback(`تم التقاط النغمة: ${note} (${allNotes.length} نغمات)`);
+});
+
+let liveVoiceLevel = 0;
+
+const voiceMic = new VoiceMicController({
+  onLevel: (level) => {
+    liveVoiceLevel = level;
+    if (els.micMeterFill) {
+      els.micMeterFill.style.width = `${Math.round(level * 100)}%`;
+    }
+  },
+  onTranscript: (text, isFinal) => {
+    showFeedback(isFinal ? `🎙 «${text}»` : `🎙 ${text}…`);
+  },
+  onCommand: async (text) => {
+    const { calls, summary } = tools.parseAndBuildCalls(text);
+    if (calls.length > 0) {
+      const wantsStop = calls.some((c) => c.tool === 'set_transport' && c.args.state === 'stop');
+      if (!wantsStop) await audio.ensureRunning();
+      tools.executeBatch(calls, 'voice_mic');
+      if (!wantsStop && !audio.isPlaying) {
+        tools.execute('set_transport', { state: 'play' }, 'voice_auto');
+      }
+      if (summary) showFeedback(`🎙 ${summary}`);
+    }
+  },
+  onStatus: (msg) => showFeedback(msg),
+  onStateChange: (active) => {
+    els.btnVoiceMic?.classList.toggle('active', active);
+    els.btnDockMic?.classList.toggle('active', active);
+    if (els.voiceMicLabel) {
+      els.voiceMicLabel.textContent = active ? 'يستمع…' : 'المايك';
+    }
+  },
 });
 
 function showFeedback(text) {
@@ -334,7 +374,28 @@ els.btnClearHum.addEventListener('click', () => {
   els.humNotesInput.value = '';
 });
 
+const handleVoiceMicToggle = async () => {
+  if (humDetector.active) {
+    humDetector.stop();
+    els.btnMicHum.classList.remove('active');
+    els.btnMicHum.textContent = '● التقاط بالميكروفون';
+  }
+  await voiceMic.toggle();
+};
+
+els.btnVoiceMic?.addEventListener('click', handleVoiceMicToggle);
+els.btnDockMic?.addEventListener('click', handleVoiceMicToggle);
+
+els.btnVoiceLang?.addEventListener('click', () => {
+  const next = voiceMic.lang === 'ar-SA' ? 'en-US' : 'ar-SA';
+  els.btnVoiceLang.textContent = next === 'ar-SA' ? 'AR' : 'EN';
+  voiceMic.setLang(next);
+});
+
 els.btnMicHum.addEventListener('click', async () => {
+  if (voiceMic.active) {
+    voiceMic.stop();
+  }
   if (humDetector.active) {
     const notes = humDetector.stop();
     els.btnMicHum.classList.remove('active');
@@ -471,7 +532,13 @@ syncUI();
 
 function animate() {
   const energy = audio.getEnergyData();
-  visuals.render(energy, audio.state.bpm, audio.isPlaying);
+  if (liveVoiceLevel > 0.04) {
+    energy.rms = Math.min(1, energy.rms + liveVoiceLevel * 0.55);
+    energy.mid = Math.min(1, energy.mid + liveVoiceLevel * 0.75);
+    energy.melodyPulse = Math.max(energy.melodyPulse, liveVoiceLevel * 0.9);
+    energy.kickPulse = Math.max(energy.kickPulse, liveVoiceLevel * 0.35);
+  }
+  visuals.render(energy, audio.state.bpm, audio.isPlaying || liveVoiceLevel > 0.08);
   requestAnimationFrame(animate);
 }
 animate();

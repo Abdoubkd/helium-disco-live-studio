@@ -31,6 +31,14 @@
         <span id="transport-label">تشغيل</span>
       </button>
 
+      <button id="btn-voice-mic" class="mic-btn" type="button" title="تفعيل الميكروفون للأوامر الصوتية الصامتة">
+        <span class="mic-dot" aria-hidden="true"></span>
+        <span id="voice-mic-label">المايك</span>
+        <span class="mic-meter" aria-hidden="true"><i id="mic-meter-fill"></i></span>
+      </button>
+
+      <button id="btn-voice-lang" class="mic-lang-btn" type="button" title="تبديل لغة المايك (عربي / English)" dir="ltr">AR</button>
+
       <div class="readout-group" dir="ltr">
         <div class="readout-item">
           <span class="readout-label">BPM</span>
@@ -231,6 +239,7 @@
       placeholder="اكتب أمراً فورياً أو JSON أو دندنة… مثال: French house 124 bpm + بيس أوكتاف + ثيم وردي"
       aria-label="Gemini Helium live command input"
     />
+    <button type="button" class="dock-mic" id="btn-dock-mic" title="تحدث بالميكروفون (وضع صامت)">🎙</button>
     <button type="submit" class="dock-send" id="btn-command-send">نفّذ فوراً</button>
   </form>
 
