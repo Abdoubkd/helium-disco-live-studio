@@ -56,6 +56,10 @@
             <span id="liveDot" class="w-2.5 h-2.5 rounded-full bg-cyan-400/60 inline-block"></span>
             <span id="liveLabel">اتصال Gemini Live</span>
           </button>
+          <button id="silentLiveBtn" class="px-3 py-2 rounded-xl text-xs font-semibold border border-emerald-500/50 bg-emerald-500/15 text-[var(--foreground)] hover:bg-emerald-500/25 transition cursor-pointer"
+                  title="يبقي Gemini Live صامتاً تماماً بدون كلام — يسمع ويعدّل الموسيقى فقط">
+            🔇 Live صامت
+          </button>
           <button id="humBtn" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] hover:border-pink-500/60 transition flex items-center gap-1.5 cursor-pointer">
             <span id="humDot" class="w-2.5 h-2.5 rounded-full bg-pink-500/60 inline-block"></span>
             <span id="humLabel">دندن (H)</span>
@@ -308,12 +312,24 @@
       },
       mutes: { kick: false, snare: false, hihat: false, bass: false, chords: false, arp: false, melody: false },
       melody: new Array(16).fill(null), // { midi, name, hz }
+      vocal: {
+        enabled: false,
+        text: '',
+        voice: 'female', // female | male | robot
+        lang: 'ar',      // ar | en | fr
+        step: 0,         // 0..15 starting beat step
+        everyBars: 2,    // 1 | 2 | 4
+        rate: 0.96,
+        pitch: 1.15,
+        ducking: true,
+      },
       theme: {
         name: 'Disco Neon',
         bgTop: '#0b0420', bgBottom: '#16052c',
         primary: '#ec4899', secondary: '#06b6d4', tertiary: '#f59e0b',
       }
     };
+    let silentLiveMode = true;
 
     const midiToFreq = m => 440 * Math.pow(2, (m - 69) / 12);
     const freqToMidi = f => 69 + 12 * Math.log2(f / 440);
@@ -495,6 +511,24 @@
             },
             required: ['action']
           }
+        },
+        {
+          name: 'set_vocal_phrase',
+          description: 'Add, update, or remove a vocal lyric / spoken-sung phrase synced to the beat (e.g., female voice, male voice, or robot voice). Supports Arabic (ar), English (en), and French (fr).',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              enabled: { type: 'BOOLEAN', description: 'True to enable/play the vocal phrase, false to turn it off' },
+              text: { type: 'STRING', description: 'The exact lyrics or phrase to perform' },
+              voice: { type: 'STRING', enum: ['female', 'male', 'robot'], description: 'Voice character' },
+              lang: { type: 'STRING', enum: ['ar', 'en', 'fr'], description: 'Language code of the phrase' },
+              step: { type: 'INTEGER', description: 'Starting 16th-note step in the bar (0, 4, 8, or 12 recommended for beat alignment)' },
+              everyBars: { type: 'INTEGER', description: 'Repeat every 1, 2, or 4 bars (2 or 4 recommended so it breathes)' },
+              rate: { type: 'NUMBER', description: 'Speech speed 0.75 to 1.3 (default 0.96)' },
+              pitch: { type: 'NUMBER', description: 'Voice pitch 0.7 to 1.7 (female ~1.18, male ~0.88, robot ~1.0)' }
+            },
+            required: ['enabled']
+          }
         }
       ]
     }];
@@ -556,6 +590,21 @@
       } else if (name === 'set_transport') {
         if (args.action === 'play' && !isPlaying) togglePlay();
         if (args.action === 'pause' && isPlaying) togglePlay();
+      } else if (name === 'set_vocal_phrase') {
+        if (typeof args.enabled === 'boolean') state.vocal.enabled = args.enabled;
+        if (typeof args.text === 'string') state.vocal.text = args.text.trim();
+        if (args.voice && ['female','male','robot'].includes(args.voice)) state.vocal.voice = args.voice;
+        if (args.lang && ['ar','en','fr'].includes(args.lang)) state.vocal.lang = args.lang;
+        if (typeof args.step === 'number') state.vocal.step = Math.max(0, Math.min(15, Math.round(args.step)));
+        if (typeof args.everyBars === 'number') state.vocal.everyBars = [1,2,4].includes(Math.round(args.everyBars)) ? Math.round(args.everyBars) : 2;
+        if (typeof args.rate === 'number') state.vocal.rate = Math.max(0.7, Math.min(1.4, args.rate));
+        if (typeof args.pitch === 'number') state.vocal.pitch = Math.max(0.6, Math.min(1.8, args.pitch));
+        if (state.vocal.enabled && state.vocal.text) {
+          // Preview once immediately on the next bar/beat feel
+          fx.lastNote = `🎤 ${state.vocal.text.slice(0, 22)}`;
+          fx.melody = 1.0;
+          showToast(`🎤 تمت إضافة الكلمات (${state.vocal.voice}): "${state.vocal.text}"`);
+        }
       }
 
       syncControls();
@@ -571,17 +620,22 @@
         .map((m, i) => m ? `step ${i+1}: ${m.name} (${m.hz}Hz)` : null)
         .filter(Boolean).join(', ') || 'none yet';
 
-      return `You are Gemini Helium, a real-time AI disco & electronic music producer and 3D lighting director inside a live Web Audio DAW.
-Respond concisely in the SAME language the user uses (Arabic if they speak Arabic).
-ALWAYS use the provided function tools to actually modify the live track and 3D visualizer whenever the user asks for a musical or visual vibe!
-Never pretend you changed the track without calling the tools.
-You can call multiple tools at once (e.g., set_tempo_and_feel + set_chords_and_bass + set_track_pattern + set_visual_theme).
+      const silentRule = silentLiveMode
+        ? `CRITICAL SILENT MODE RULE: DO NOT SPEAK AT ALL. Stay completely silent. Never say "Done", "Okay", "تم", or explain what you changed. Just silently listen and call the provided tool functions immediately so only the music changes without interrupting the user's creative flow!`
+        : `Respond very concisely in the SAME language the user uses (Arabic if they speak Arabic).`;
+
+      return `You are Gemini Helium, a real-time AI disco & electronic music producer, vocal arranger, and 3D lighting director inside a live Web Audio DAW.
+${silentRule}
+ALWAYS use the provided function tools to actually modify the live track, vocals/lyrics, and 3D visualizer whenever the user asks for a musical, lyric, or visual idea!
+YES, you CAN add lyrics / vocal phrases! Whenever the user gives you lyrics or says things like "add this line in a female voice" ("اضف هذه الجملة بصوت أنثى"), call set_vocal_phrase with enabled: true, exact text, matching lang (ar/en/fr), appropriate voice (female/male/robot), beat-aligned step (0, 4, 8, or 12), and everyBars (2 or 4 so it sits nicely in the groove).
+You can call multiple tools at once (e.g., set_tempo_and_feel + set_chords_and_bass + set_track_pattern + set_vocal_phrase + set_visual_theme).
 Keep chord progressions musical and rich (disco 7ths/9ths, funk, synthwave, house, techno, Arabic-inspired Hijaz/Phrygian dominant if requested!).
 Current live studio state:
 - BPM: ${state.bpm}
 - Key: ${state.key}
 - Chords: ${state.chords.map(c => c.name).join(' - ')}
 - Theme: ${state.theme.name} (${state.theme.primary} / ${state.theme.secondary})
+- Vocal phrase: ${state.vocal.enabled ? `"${state.vocal.text}" (${state.vocal.voice}, step ${state.vocal.step + 1}, every ${state.vocal.everyBars} bars)` : 'none'}
 - User's hummed melody notes: ${humSummary}
 - Current tracks: ${JSON.stringify(state.tracks)}
 - Mutes: ${JSON.stringify(state.mutes)}`;
@@ -826,11 +880,13 @@ Current live studio state:
         try { msg = JSON.parse(raw); } catch { return; }
 
         if (msg.setupComplete) {
-          setAiHud(`LIVE: ${model}`, '#22d3ee');
+          setAiHud(`LIVE: ${silentLiveMode ? 'SILENT' : model}`, '#22d3ee');
           document.getElementById('liveBtn').classList.add('glow-cyan', 'border-cyan-400');
           document.getElementById('liveDot').classList.add('pulse-dot');
           document.getElementById('liveLabel').textContent = 'إنهاء Live';
-          showToast('🟢 متصل بـ Gemini Live! تكلم مباشرة ليتحكم بالموسيقى والـ 3D لحظياً!');
+          showToast(silentLiveMode
+            ? '🔇 Gemini Live متصل بصمت! تكلم بحرية وسيعدّل الموسيقى والكلمات بدون أي رد صوتي مزعج.'
+            : '🟢 متصل بـ Gemini Live! تكلم مباشرة ليتحكم بالموسيقى والـ 3D لحظياً!');
           startLiveMicStreaming();
         }
 
@@ -841,15 +897,15 @@ Current live studio state:
           });
           if (!isPlaying) togglePlay();
           liveWs?.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
-          showToast(`⚡ Gemini Live نفّذ: ${responses.map(r => r.name).join(' · ')}`);
+          showToast(`⚡ ${responses.map(r => r.name).join(' · ')}`);
         }
 
         const parts = msg?.serverContent?.modelTurn?.parts || [];
         for (const p of parts) {
-          if (p.inlineData?.data && String(p.inlineData.mimeType || '').startsWith('audio/pcm')) {
+          if (!silentLiveMode && p.inlineData?.data && String(p.inlineData.mimeType || '').startsWith('audio/pcm')) {
             playLivePcm24k(p.inlineData.data);
           }
-          if (p.text) showAiReply(p.text);
+          if (p.text && !silentLiveMode) showAiReply(p.text);
         }
       };
 
@@ -982,6 +1038,42 @@ Current live studio state:
     const fx = { kick: 0, snare: 0, bass: 0, chord: 0, melody: 0, lasers: 0, ballAngle: 0, floorScroll: 0, lastNote: null, notes: [], particles: [] };
     function vis(t, cb) { setTimeout(cb, Math.max(0, (t - audioCtx.currentTime) * 1000)); }
 
+    function speakVocalPhrase() {
+      const v = state.vocal;
+      if (!v || !v.enabled || !v.text || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(v.text);
+        const langMap = { ar: 'ar-SA', en: 'en-US', fr: 'fr-FR' };
+        u.lang = langMap[v.lang] || 'ar-SA';
+        u.rate = v.rate || 0.96;
+        u.pitch = v.pitch || (v.voice === 'female' ? 1.18 : (v.voice === 'male' ? 0.85 : 1.0));
+        u.volume = 1.0;
+
+        // Try to pick the best matching female/male voice for the chosen language
+        const voices = window.speechSynthesis.getVoices() || [];
+        const langPrefix = (v.lang || 'ar').toLowerCase();
+        const matching = voices.filter(vc => (vc.lang || '').toLowerCase().startsWith(langPrefix));
+        const femaleHints = /female|woman|girl|zeina|laila|sara|salma|amira|samantha|victoria|karen|zira|aria|amelie|audrey|hortense|julie|google.*fr|google.*en/i;
+        const maleHints = /male|man|boy|tarik|maged|omar|daniel|alex|david|mark|thomas|nicolas/i;
+        let chosen = null;
+        if (v.voice === 'female') chosen = matching.find(vc => femaleHints.test(vc.name)) || matching[0];
+        else if (v.voice === 'male') chosen = matching.find(vc => maleHints.test(vc.name)) || matching[0];
+        else chosen = matching[0];
+        if (chosen) u.voice = chosen;
+
+        // Gentle ducking so vocal sits cleanly centered in the mix
+        const baseVol = masterGain ? (parseFloat(document.getElementById('volSlider').value) / 100) * 0.85 : 0.65;
+        if (v.ducking && masterGain && audioCtx) {
+          masterGain.gain.setTargetAtTime(baseVol * 0.62, audioCtx.currentTime, 0.04);
+        }
+        u.onend = u.onerror = () => {
+          if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(baseVol, audioCtx.currentTime, 0.12);
+        };
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
+
     function scheduleStep(step, bar, t) {
       const ch = state.chords[bar % state.chords.length] || state.chords[0];
       const br = state.bassRoots[bar % state.bassRoots.length] || 40;
@@ -997,6 +1089,14 @@ Current live studio state:
       if (!state.mutes.melody && state.melody[step]) {
         const m = state.melody[step]; playLead(t, m.midi);
         vis(t, () => { fx.melody = 1; fx.lastNote = m.name; fx.notes.push({ x: 1.4, z: 1, c: state.theme.primary }); });
+      }
+      if (state.vocal.enabled && state.vocal.text && step === state.vocal.step && (bar % state.vocal.everyBars === 0)) {
+        vis(t, () => {
+          fx.lastNote = `🎤 ${state.vocal.text.slice(0, 26)}`;
+          fx.melody = 1.0;
+          fx.lasers = 0.9;
+          speakVocalPhrase();
+        });
       }
       vis(t, () => {
         highlightPlayhead(step);
@@ -1328,6 +1428,7 @@ Current live studio state:
         bpm: state.bpm, key: state.key, theme: state.theme,
         chords: state.chords, bassRoots: state.bassRoots,
         tracks: state.tracks, mutes: state.mutes,
+        vocal: state.vocal,
         melody: state.melody.map(m => m ? m.name : null)
       }, null, 2);
     }
@@ -1335,6 +1436,22 @@ Current live studio state:
     // Wire events
     document.getElementById('playBtn').onclick = togglePlay;
     document.getElementById('liveBtn').onclick = toggleGeminiLive;
+    document.getElementById('silentLiveBtn').onclick = () => {
+      silentLiveMode = !silentLiveMode;
+      const b = document.getElementById('silentLiveBtn');
+      if (silentLiveMode) {
+        b.textContent = '🔇 Live صامت';
+        b.className = 'px-3 py-2 rounded-xl text-xs font-semibold border border-emerald-500/50 bg-emerald-500/15 text-[var(--foreground)] hover:bg-emerald-500/25 transition cursor-pointer';
+        showToast('🔇 وضع الصمت مفعّل: Gemini Live يسمع ويعدّل فقط بدون كلام.');
+      } else {
+        b.textContent = '🔊 Live يتكلم';
+        b.className = 'px-3 py-2 rounded-xl text-xs font-semibold border border-amber-500/50 bg-amber-500/15 text-[var(--foreground)] hover:bg-amber-500/25 transition cursor-pointer';
+        showToast('🔊 تم السماح لـ Gemini Live بالرد الصوتي.');
+      }
+      if (liveWs && liveWs.readyState === WebSocket.OPEN) {
+        setAiHud(`LIVE: ${silentLiveMode ? 'SILENT' : 'AUDIO'}`, '#22d3ee');
+      }
+    };
     document.getElementById('humBtn').onclick = toggleHum;
     document.getElementById('talkHeliumBtn').onclick = toggleHeliumVoice;
     document.getElementById('settingsBtn').onclick = () => document.getElementById('apiDrawer').classList.toggle('hidden');
@@ -1376,6 +1493,7 @@ Current live studio state:
         if (p.bassRoots) state.bassRoots = p.bassRoots;
         if (p.tracks) state.tracks = p.tracks;
         if (p.mutes) state.mutes = p.mutes;
+        if (p.vocal) state.vocal = { ...state.vocal, ...p.vocal };
         syncControls(); renderSequencer(); renderScalePads(); showError(''); showToast('تم تطبيق JSON مباشرة ⚡');
       } catch (e) { showError('JSON Error: ' + e.message); }
     };
