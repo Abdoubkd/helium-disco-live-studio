@@ -1,0 +1,26 @@
+{
+  "name": "gemini-helium-disco-studio",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Live interactive 3D Disco / French House studio driven by Gemini Helium tool calls and Web Audio synthesis.",
+  "private": false,
+  "scripts": {
+    "dev": "python3 -m http.server 5173",
+    "start": "node bridge/server.js",
+    "bridge": "node bridge/server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "gemini",
+    "disco",
+    "french-house",
+    "daft-punk",
+    "web-audio",
+    "live-coding",
+    "3d",
+    "synthesizer"
+  ],
+  "license": "MIT"
+}

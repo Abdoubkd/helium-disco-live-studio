@@ -1,0 +1,232 @@
+{
+  "studio": "Gemini Helium Live Disco Studio",
+  "version": "1.0.0",
+  "tools": [
+    {
+      "name": "set_tempo_and_feel",
+      "description": "Adjust BPM, groove swing, French house feel, master DJ filter cutoff, sidechain pump depth, and visual energy without stopping playback.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "bpm": {
+            "type": "number",
+            "minimum": 80,
+            "maximum": 145,
+            "description": "Tempo in beats per minute (disco/French house sweet spot: 116-128)."
+          },
+          "swing": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.45,
+            "description": "16th-note groove swing ratio."
+          },
+          "feel": {
+            "type": "string",
+            "enum": ["french_house", "classic_disco", "daft_funk", "dreamy_nu_disco", "warehouse_pump"],
+            "description": "Overall rhythmic and timbral production feel."
+          },
+          "filterCutoff": {
+            "type": "number",
+            "minimum": 180,
+            "maximum": 18000,
+            "description": "Master DJ low-pass filter cutoff frequency in Hz."
+          },
+          "filterResonance": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 14,
+            "description": "Master DJ filter resonance (Q)."
+          },
+          "sidechain": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Sidechain compression pump intensity triggered by the 4-on-the-floor kick."
+          },
+          "energy": {
+            "type": "number",
+            "minimum": 0.2,
+            "maximum": 1,
+            "description": "Global studio energy driving synth brightness and 3D reaction."
+          }
+        }
+      }
+    },
+    {
+      "name": "set_track_pattern",
+      "description": "Update a 16-step rhythm or arpeggiator track pattern, gain, or mute state live while the transport continues running.",
+      "parameters": {
+        "type": "object",
+        "required": ["track"],
+        "properties": {
+          "track": {
+            "type": "string",
+            "enum": ["kick", "clap", "hat", "openhat", "perc", "arp"],
+            "description": "Target sequencer track."
+          },
+          "steps": {
+            "type": "array",
+            "items": { "type": "number", "minimum": 0, "maximum": 1 },
+            "minItems": 16,
+            "maxItems": 16,
+            "description": "16 step velocities (0 = off, 0.1-1 = velocity)."
+          },
+          "gain": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1.2,
+            "description": "Track volume gain."
+          },
+          "muted": {
+            "type": "boolean",
+            "description": "Whether to mute the track."
+          }
+        }
+      }
+    },
+    {
+      "name": "set_chords_and_bass",
+      "description": "Set musical key, scale, chord progression (4 bars), bassline groove, and synth voicing style. Automatically supports building harmony around user hum notes.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"],
+            "description": "Root key of the track."
+          },
+          "scale": {
+            "type": "string",
+            "enum": ["minor", "dorian", "major", "mixolydian"],
+            "description": "Musical scale."
+          },
+          "progression": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Array of 4 chord symbols, e.g. [\"Am7\", \"Dm7\", \"G7\", \"Cmaj7\"]."
+          },
+          "bassPattern": {
+            "type": "string",
+            "enum": ["disco_octave", "french_pump", "slap_syncopated", "driving_eighth", "warm_sustained"],
+            "description": "Bassline rhythmic articulation pattern."
+          },
+          "bassGain": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1.2
+          },
+          "padGain": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1.2
+          },
+          "autoHarmonizeHum": {
+            "type": "boolean",
+            "description": "If true, compute key, scale, and disco chord progression directly around the currently stored hum notes."
+          }
+        }
+      }
+    },
+    {
+      "name": "set_melody",
+      "description": "Set or transform the instrumental melody / hum-based lead line with rich synth or simple formant vocoder shimmer (never TTS or full lyrics).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                { "type": "string" },
+                { "type": "null" },
+                {
+                  "type": "object",
+                  "properties": {
+                    "note": { "type": "string" },
+                    "step": { "type": "integer", "minimum": 0, "maximum": 15 },
+                    "length": { "type": "integer", "minimum": 1, "maximum": 8 },
+                    "velocity": { "type": "number", "minimum": 0.1, "maximum": 1 }
+                  }
+                }
+              ]
+            },
+            "description": "Melody notes (e.g. [\"A4\", null, \"C5\", \"D5\", \"E5\"]) or step objects."
+          },
+          "synth": {
+            "type": "string",
+            "enum": ["french_lead", "vocoder_shimmer", "talkbox_brass", "glass_pluck", "warm_analog"],
+            "description": "Instrumental lead voice."
+          },
+          "vocoderAmount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Formant vocoder filter wet mix on the instrumental hum melody."
+          },
+          "octave": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 2,
+            "description": "Octave transposition shift."
+          },
+          "glide": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.25,
+            "description": "Portamento glide time in seconds."
+          },
+          "gain": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1.2
+          }
+        }
+      }
+    },
+    {
+      "name": "set_visual_theme",
+      "description": "Smoothly crossfade the 3D neon tunnel, disco ball reflections, lasers, particles, and UI palette without cutting visuals or audio.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "theme": {
+            "type": "string",
+            "enum": ["gold_neon", "cyan_electric", "pink_disco", "french_sunset", "midnight_chrome"],
+            "description": "Named visual theme preset."
+          },
+          "tunnelSpeed": {
+            "type": "number",
+            "minimum": 0.2,
+            "maximum": 3.0,
+            "description": "Speed multiplier of the 3D neon tunnel."
+          },
+          "ballSpin": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 3.0,
+            "description": "Rotation speed multiplier of the faceted disco ball."
+          },
+          "particleBurst": {
+            "type": "boolean",
+            "description": "Trigger an immediate energy particle burst synced to the theme."
+          }
+        }
+      }
+    },
+    {
+      "name": "set_transport",
+      "description": "Control playback state. Never stop unless the user explicitly asks to stop.",
+      "parameters": {
+        "type": "object",
+        "required": ["state"],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["play", "stop", "toggle"],
+            "description": "Transport state action."
+          }
+        }
+      }
+    }
+  ]
+}
