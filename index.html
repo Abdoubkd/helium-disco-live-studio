@@ -3,1519 +3,246 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gemini Helium & Live — Real AI Disco Studio 🪩</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-  <style>
-    * { box-sizing: border-box; }
-    body { overflow-x: hidden; -webkit-font-smoothing: antialiased; }
-    .ltr { direction: ltr; unicode-bidi: isolate; }
-    .grid-16 { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); }
-    .mel-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
-    @media (min-width: 640px) { .mel-grid { grid-template-columns: repeat(16, minmax(0, 1fr)); } }
-    .step-btn { transition: transform 0.08s ease, background-color 0.12s ease; }
-    .step-btn:active { transform: scale(0.9); }
-    .step-playhead { outline: 2px solid #22d3ee; outline-offset: 1px; transform: scale(1.06); }
-    .glow-pink { box-shadow: 0 0 0 1px rgba(236,72,153,0.45), 0 0 18px rgba(236,72,153,0.28); }
-    .glow-cyan { box-shadow: 0 0 0 1px rgba(6,182,212,0.45), 0 0 18px rgba(6,182,212,0.28); }
-    canvas#stage3d { display: block; width: 100%; height: 100%; }
-    .scrollbar-thin::-webkit-scrollbar { height: 6px; width: 6px; }
-    .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.35); border-radius: 999px; }
-    @keyframes pulseDot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.82)} }
-    .pulse-dot { animation: pulseDot 1s infinite ease-in-out; }
-    .pill-tab[data-active="true"] {
-      background: var(--primary);
-      color: var(--primary-foreground);
-      border-color: transparent;
-    }
-  </style>
+  <title>Gemini Helium — Live Disco Studio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='35%25' cy='35%25' r='65%25'%3E%3Cstop offset='0%25' stop-color='%23fff6d6'/%3E%3Cstop offset='55%25' stop-color='%23f8c146'/%3E%3Cstop offset='100%25' stop-color='%23281b09'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='28' fill='url(%23g)'/%3E%3C/svg%3E" />
+  <meta name="description" content="Interactive 3D Disco & French House Live Coding Studio driven by Gemini Helium tool calls, Web Audio synthesis, and real-time hum harmonization." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
-<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
-  <div class="max-w-6xl mx-auto px-3 sm:px-5 py-3 sm:py-4 space-y-3 min-w-0">
+<body>
+  <!-- Full-Viewport Interactive 3D Disco Stage -->
+  <canvas id="disco-canvas" aria-label="Interactive 3D Disco Stage"></canvas>
 
-    <!-- Top Header & Transport -->
-    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 sm:p-4 space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0"
-               style="background: linear-gradient(135deg, #ec4899, #8b5cf6, #06b6d4);">🪩</div>
-          <div class="min-w-0">
-            <h1 class="text-sm sm:text-base font-bold leading-tight truncate">
-              استوديو Gemini Helium & Live الحقيقي
-            </h1>
-            <p class="text-xs text-[var(--muted-foreground)] truncate">
-              ذكاء اصطناعي فعلي يتحكم بالكود والصوت والـ 3D لحظياً عبر Function Calling
-            </p>
-          </div>
+  <!-- Top Minimal Studio HUD -->
+  <header class="hud-top" id="hud-top">
+    <div class="brand-cluster">
+      <div class="brand-mark" aria-hidden="true"></div>
+      <div class="brand-text">
+        <h1>GEMINI HELIUM</h1>
+        <span class="brand-sub">LIVE DISCO STUDIO · INSTRUMENTAL</span>
+      </div>
+    </div>
+
+    <div class="transport-cluster">
+      <button id="btn-transport" class="transport-btn" type="button" title="Play / Stop (Space)">
+        <span class="transport-icon" id="transport-icon">▶</span>
+        <span id="transport-label">تشغيل</span>
+      </button>
+
+      <button id="btn-voice-mic" class="mic-btn" type="button" title="تفعيل الميكروفون للأوامر الصوتية الصامتة">
+        <span class="mic-dot" aria-hidden="true"></span>
+        <span id="voice-mic-label">المايك</span>
+        <span class="mic-meter" aria-hidden="true"><i id="mic-meter-fill"></i></span>
+      </button>
+
+      <button id="btn-voice-lang" class="mic-lang-btn" type="button" title="تبديل لغة المايك (عربي / English)" dir="ltr">AR</button>
+
+      <div class="readout-group" dir="ltr">
+        <div class="readout-item">
+          <span class="readout-label">BPM</span>
+          <span class="readout-val" id="readout-bpm">122</span>
         </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <button id="playBtn" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition flex items-center gap-1.5 cursor-pointer">
-            <span id="playIcon">▶</span><span id="playLabel">تشغيل</span>
-          </button>
-          <button id="liveBtn" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-cyan-500/50 bg-cyan-500/10 text-[var(--foreground)] hover:bg-cyan-500/20 transition flex items-center gap-1.5 cursor-pointer">
-            <span id="liveDot" class="w-2.5 h-2.5 rounded-full bg-cyan-400/60 inline-block"></span>
-            <span id="liveLabel">اتصال Gemini Live</span>
-          </button>
-          <button id="silentLiveBtn" class="px-3 py-2 rounded-xl text-xs font-semibold border border-emerald-500/50 bg-emerald-500/15 text-[var(--foreground)] hover:bg-emerald-500/25 transition cursor-pointer"
-                  title="يبقي Gemini Live صامتاً تماماً بدون كلام — يسمع ويعدّل الموسيقى فقط">
-            🔇 Live صامت
-          </button>
-          <button id="humBtn" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] hover:border-pink-500/60 transition flex items-center gap-1.5 cursor-pointer">
-            <span id="humDot" class="w-2.5 h-2.5 rounded-full bg-pink-500/60 inline-block"></span>
-            <span id="humLabel">دندن (H)</span>
-          </button>
-          <button id="settingsBtn" class="px-3 py-2 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--content)] hover:border-amber-400/60 transition cursor-pointer">
-            🔑 مفتاح API
-          </button>
+        <div class="readout-sep"></div>
+        <div class="readout-item">
+          <span class="readout-label">KEY</span>
+          <span class="readout-val" id="readout-key">A dorian</span>
+        </div>
+        <div class="readout-sep"></div>
+        <div class="readout-item">
+          <span class="readout-label">CHORD</span>
+          <span class="readout-val accent-text" id="readout-chord">Am7</span>
         </div>
       </div>
+    </div>
 
-      <!-- API Key & Engine Config Drawer -->
-      <div id="apiDrawer" class="rounded-xl border border-[var(--border)] bg-[var(--content)] p-3 space-y-2.5 text-xs">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="font-bold">إعداد الاتصال الحقيقي بـ Google Gemini API</span>
-          <span id="apiStatusBadge" class="px-2 py-0.5 rounded-full font-mono ltr bg-amber-500/15 text-amber-400 border border-amber-500/30">
-            KEY: NOT SET
-          </span>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-          <input id="apiKeyInput" type="password" placeholder="الصق Gemini API Key من Google AI Studio (يُحفظ محلياً في متصفحك فقط)"
-                 class="sm:col-span-6 ltr font-mono text-xs px-3 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] outline-none focus:border-cyan-400" />
-          <select id="heliumModelSelect" class="sm:col-span-3 ltr font-mono text-xs px-2.5 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] outline-none">
-            <option value="gemini-helium">gemini-helium</option>
-            <option value="gemini-4-neon">gemini-4-neon</option>
-            <option value="gemini-3.8-flash">gemini-3.8-flash</option>
-          </select>
-          <select id="liveModelSelect" class="sm:col-span-3 ltr font-mono text-xs px-2.5 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] outline-none">
-            <option value="gemini-live-1">gemini-live-1 (Live)</option>
-            <option value="gemini-4-live">gemini-4-live (Live)</option>
-          </select>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 text-[var(--muted-foreground)]">
-          <span>🔒 يُحفظ المفتاح داخل <span class="ltr font-mono">localStorage</span> على جهازك فقط ويُرسل مباشرة إلى خوادم Google الرسمية.</span>
-          <div class="flex items-center gap-2">
-            <button id="clearKeyBtn" class="px-2.5 py-1 rounded-lg border border-[var(--border)] hover:border-rose-400 cursor-pointer">مسح</button>
-            <button id="saveKeyBtn" class="px-3 py-1 rounded-lg font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">حفظ المفتاح</button>
-          </div>
-        </div>
+    <div class="utility-cluster">
+      <div class="theme-dots" role="group" aria-label="3D Visual Themes">
+        <button class="theme-dot active" data-theme="gold_neon" title="نيون ذهبي" style="--dot:#f8c146"></button>
+        <button class="theme-dot" data-theme="cyan_electric" title="سماوي كهربائي" style="--dot:#28e0ee"></button>
+        <button class="theme-dot" data-theme="pink_disco" title="وردي ديسكو" style="--dot:#ff4f91"></button>
+        <button class="theme-dot" data-theme="french_sunset" title="غروب فرنسي" style="--dot:#ff7c3e"></button>
+        <button class="theme-dot" data-theme="midnight_chrome" title="كروم ليلي" style="--dot:#d8e6f8"></button>
       </div>
 
-      <!-- Compact Transport Strip -->
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 border-t border-[var(--border)] text-xs">
-        <div class="flex items-center gap-2">
-          <span class="text-[var(--muted-foreground)]">السرعة</span>
-          <input id="bpmSlider" type="range" min="80" max="155" value="122" class="w-24 sm:w-28 accent-pink-500 cursor-pointer" />
-          <span id="bpmVal" class="font-mono font-bold ltr px-2 py-0.5 rounded bg-[var(--content)] border border-[var(--border)]">122 BPM</span>
-        </div>
-        <label class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
-          السُلّم
-          <select id="keySelect" class="ltr text-xs bg-[var(--content)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-2 py-1 outline-none cursor-pointer">
-            <option value="Em">E minor</option>
-            <option value="Am">A minor</option>
-            <option value="Dm">D minor</option>
-            <option value="Gm">G minor</option>
-            <option value="F#m">F# minor</option>
-            <option value="C">C major</option>
-            <option value="G">G major</option>
-            <option value="F">F major</option>
-          </select>
-        </label>
-        <label class="flex items-center gap-1.5 cursor-pointer select-none">
-          <input id="scaleSnapToggle" type="checkbox" checked class="accent-cyan-400 cursor-pointer" />
-          <span class="text-[var(--muted-foreground)]">تصحيح النشاز</span>
-        </label>
-        <div class="flex items-center gap-2 ms-auto">
-          <span class="text-[var(--muted-foreground)]">الصوت</span>
-          <input id="volSlider" type="range" min="0" max="100" value="78" class="w-20 accent-cyan-400 cursor-pointer" />
-          <span id="beatBadge" class="font-mono font-bold ltr px-2 py-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">1.1</span>
-        </div>
-      </div>
-    </header>
+      <button id="btn-toggle-drawer" class="icon-btn" type="button" title="إظهار / إخفاء لوحة الاستوديو">
+        <span id="drawer-toggle-label">الاستوديو</span>
+      </button>
+    </div>
+  </header>
 
-    <!-- 3D Visualizer Stage -->
-    <section class="relative rounded-2xl overflow-hidden border border-[var(--border)] bg-[#070514] h-[290px] sm:h-[350px]">
-      <canvas id="stage3d"></canvas>
-
-      <div class="pointer-events-none absolute top-3 right-3 flex flex-wrap items-center gap-2 text-xs ltr">
-        <div class="px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-sm border border-white/15 text-white font-mono">
-          <span class="text-white/60">CHORD</span> <span id="hudChord" class="font-bold text-cyan-300 ms-1">Em7</span>
-        </div>
-        <div class="px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-sm border border-white/15 text-white font-mono">
-          <span class="text-white/60">KEY</span> <span id="hudKey" class="font-bold text-pink-300 ms-1">Em</span>
-        </div>
-        <div class="px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-sm border border-white/15 text-white font-mono">
-          <span id="hudTheme" class="font-semibold text-amber-300">Disco Neon</span>
-        </div>
-      </div>
-
-      <div class="pointer-events-none absolute top-3 left-3 flex flex-col gap-1.5 text-xs ltr">
-        <div class="px-2.5 py-1 rounded-lg bg-black/65 backdrop-blur-sm border border-white/15 text-white font-mono flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full bg-slate-400" id="aiLed"></span>
-          <span id="aiHudText">AI: READY</span>
-        </div>
-        <div class="px-2.5 py-1 rounded-lg bg-black/65 backdrop-blur-sm border border-white/15 text-white font-mono flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full bg-slate-400" id="pitchLed"></span>
-          <span id="pitchText">MIC: IDLE</span>
-        </div>
-      </div>
-
-      <div class="pointer-events-none absolute bottom-3 inset-x-3 flex items-end justify-between gap-2">
-        <div id="canvasToast" class="text-xs px-3 py-1.5 rounded-xl bg-black/70 backdrop-blur-sm border border-white/15 text-white max-w-[76%]">
-          أدخل Gemini API Key بالأعلى ثم تكلم أو اكتب أي فكرة موسيقية بحرية كاملة! 🪩
-        </div>
-        <div class="flex items-center gap-1 bg-black/60 backdrop-blur-sm px-2 py-1.5 rounded-lg border border-white/15 ltr">
-          <span class="beat-led w-2 h-2 rounded-full bg-white/20"></span>
-          <span class="beat-led w-2 h-2 rounded-full bg-white/20"></span>
-          <span class="beat-led w-2 h-2 rounded-full bg-white/20"></span>
-          <span class="beat-led w-2 h-2 rounded-full bg-white/20"></span>
-        </div>
-      </div>
-    </section>
-
-    <!-- REAL AI Prompt & Native Audio Voice Control -->
-    <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 sm:p-4 space-y-2.5">
-      <div class="flex flex-wrap items-center gap-2">
-        <input id="aiInput" type="text"
-               placeholder="اطلب أي شيء من Gemini Helium بحرية… (مثال: «سوّيها ديسكو فضائي بأسلوب Daft Punk وبني لي كوردات حول دندنتي»)"
-               class="flex-1 min-w-[200px] text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] outline-none focus:border-cyan-400" />
-        <button id="talkHeliumBtn"
-                class="px-3.5 py-2.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--content)] hover:border-pink-400 transition cursor-pointer shrink-0"
-                title="سجّل صوتك وأرسله مباشرة كملف صوتي خام يسمعه Gemini Helium">
-          🎙 تكلّم لـ Helium
-        </button>
-        <button id="sendHeliumBtn"
-                class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer shrink-0">
-          إرسال للذكاء ⚡
-        </button>
-      </div>
-
-      <!-- AI Reply Banner -->
-      <div id="aiReplyBox" class="hidden text-xs px-3 py-2.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-[var(--foreground)] leading-relaxed"></div>
-      <div id="errorBox" class="hidden text-xs px-3 py-2 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-300 leading-relaxed"></div>
-
-      <div class="flex flex-wrap items-center gap-1.5 text-xs">
-        <span class="text-[var(--muted-foreground)] me-1">أمثلة إبداعية:</span>
-        <button class="idea-chip px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-cyan-400 cursor-pointer" data-prompt="حوّل التراك لفرنش هاوس يشبه Daft Punk مع كوردات جازية وألوان أزرق وذهبي">فرنش هاوس Daft Punk</button>
-        <button class="idea-chip px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-pink-400 cursor-pointer" data-prompt="ابنِ لي إيقاع ديسكو حماسي مع بيس أوكتاف وكوردات تلائم نوتات دندنتي المسجّلة">انسج موسيقى حول دندنتي</button>
-        <button class="idea-chip px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-purple-400 cursor-pointer" data-prompt="حوّل الجو إلى Synthwave ليلي غامض 108 BPM مع آربيجيو لامع وألوان بنفسجي وبرتقالي">سينثويف ليلي 80s</button>
-        <button class="idea-chip px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-amber-400 cursor-pointer" data-prompt="اعمل بريك هادي بدون طبل بيس لمدة بار، ثم ألوان ذهبية دافئة ولحن بسيط حالم">بريك حالم ذهبي</button>
-      </div>
-    </section>
-
-    <!-- Workspace Tabs -->
-    <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl overflow-hidden">
-      <div class="flex items-center justify-between gap-2 px-3 sm:px-4 pt-3 pb-2 border-b border-[var(--border)] overflow-x-auto scrollbar-thin">
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button data-tab="sequencer" class="pill-tab text-xs font-semibold px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] cursor-pointer" data-active="true">🎛 التراكات (16 خطوة)</button>
-          <button data-tab="humpad" class="pill-tab text-xs font-semibold px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] cursor-pointer" data-active="false">🎵 نوتات الدندنة</button>
-          <button data-tab="tools" class="pill-tab text-xs font-semibold px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] cursor-pointer" data-active="false">⚡ سجل Tool Calls & JSON</button>
-        </div>
-        <span id="toolCountBadge" class="text-xs font-mono ltr text-[var(--muted-foreground)]">0 tool calls</span>
-      </div>
-
-      <!-- TAB 1: Sequencer -->
-      <div id="tab-sequencer" class="p-3 sm:p-4 overflow-x-auto scrollbar-thin space-y-2">
-        <div id="sequencerRows" class="min-w-[660px] space-y-2"></div>
-      </div>
-
-      <!-- TAB 2: Hum Notes & Scale Keyboard -->
-      <div id="tab-humpad" class="hidden p-3 sm:p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span class="text-[var(--muted-foreground)]">دندن بالمايك (H) أو اضغط النوتات هنا — وعندما تطلب من <b>Gemini</b> بناء كوردات/بيس، سيشاهد هذه النوتات الحقيقية!</span>
-          <div class="flex items-center gap-2">
-            <button id="demoHumBtn" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:border-cyan-400 cursor-pointer">✨ لحن تجريبي</button>
-            <button id="clearMelodyBtn" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:border-rose-400 cursor-pointer">مسح</button>
-          </div>
-        </div>
-        <div id="scalePadGrid" class="grid grid-cols-4 sm:grid-cols-8 gap-2 ltr"></div>
-        <div class="space-y-1.5 pt-2 border-t border-[var(--border)]">
-          <div class="flex items-center justify-between text-xs">
-            <span class="font-semibold">النوتات المسجلة (تُرسل كسياق لـ Gemini):</span>
-            <span id="melodyCountLabel" class="font-mono ltr text-[var(--muted-foreground)]">0 notes</span>
-          </div>
-          <div id="melodyTimeline" class="mel-grid gap-1 ltr"></div>
-        </div>
-      </div>
-
-      <!-- TAB 3: Real Tool Calls & Live JSON -->
-      <div id="tab-tools" class="hidden p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-xs">
-            <span class="font-semibold">الحالة الحية للتراك (<span class="ltr font-mono">state.json</span>)</span>
-            <button id="applyJsonBtn" class="px-3 py-1 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">تطبيق يدوي</button>
-          </div>
-          <textarea id="jsonEditor" rows="12" spellcheck="false" class="w-full ltr font-mono text-xs p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] outline-none resize-y"></textarea>
-        </div>
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-xs">
-            <span class="font-semibold">استدعاءات أدوات الذكاء الاصطناعي (<span class="ltr font-mono">Tool Calls</span>)</span>
-            <button id="clearLogBtn" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] cursor-pointer">مسح</button>
-          </div>
-          <div id="eventLog" class="ltr font-mono text-xs p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] h-[250px] overflow-y-auto scrollbar-thin space-y-1.5"></div>
-        </div>
-      </div>
-    </section>
-
-    <footer class="text-xs text-[var(--muted-foreground)] px-1 pb-2">
-      📱 <b>مهم للهاتف:</b> لكي يعمل المايكروفون و<b>Gemini Live</b> على الجوال، افتح هذا الملف عبر رابط <span class="ltr font-mono">https://</span> (مثل Netlify Drop أو GitHub Pages)، وليس من ذاكرة الهاتف (<span class="ltr font-mono">file://</span>).
-    </footer>
+  <!-- Floating Live Status Toast (One-line silent Helium feedback) -->
+  <div class="helium-feedback" id="helium-feedback" role="status" aria-live="polite">
+    <span class="feedback-dot"></span>
+    <span id="feedback-text">الوضع الصامت جاهز — اضغط تشغيل أو أرسل دندنتك.</span>
   </div>
 
-  <script>
-  (() => {
-    // =========================================================================
-    // 1. MUSIC THEORY & LIVE STATE
-    // =========================================================================
-    const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-    const SCALES = {
-      'Em':  { root: 4, intervals: [0,2,3,5,7,8,10] },
-      'Am':  { root: 9, intervals: [0,2,3,5,7,8,10] },
-      'Dm':  { root: 2, intervals: [0,2,3,5,7,8,10] },
-      'Gm':  { root: 7, intervals: [0,2,3,5,7,8,10] },
-      'F#m': { root: 6, intervals: [0,2,3,5,7,8,10] },
-      'C':   { root: 0, intervals: [0,2,4,5,7,9,11] },
-      'G':   { root: 7, intervals: [0,2,4,5,7,9,11] },
-      'F':   { root: 5, intervals: [0,2,4,5,7,9,11] },
-    };
-
-    const TRACK_META = [
-      { key: 'kick',   ar: 'طبل بيس',   color: '#ec4899' },
-      { key: 'snare',  ar: 'سنير/كلاب', color: '#f97316' },
-      { key: 'hihat',  ar: 'هاي-هات',   color: '#eab308' },
-      { key: 'bass',   ar: 'بيس ديسكو', color: '#06b6d4' },
-      { key: 'chords', ar: 'كوردات',    color: '#a855f7' },
-      { key: 'arp',    ar: 'آربيجيو',   color: '#10b981' },
-    ];
-
-    const state = {
-      bpm: 122,
-      key: 'Em',
-      swing: 0.04,
-      filterCutoff: 2400,
-      bassBoost: 1.0,
-      delayMix: 0.28,
-      synthWave: 'sawtooth',
-      bassRoots: [40, 36, 43, 38],
-      chords: [
-        { name: 'Em7', notes: [52, 55, 59, 62] },
-        { name: 'C',   notes: [48, 52, 55, 59] },
-        { name: 'G',   notes: [55, 59, 62, 67] },
-        { name: 'D',   notes: [50, 54, 57, 62] },
-      ],
-      tracks: {
-        kick:   [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
-        snare:  [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
-        hihat:  [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,1],
-        bass:   [1,0,1,0, 0,1,1,0, 1,0,1,0, 0,1,0,1],
-        chords: [1,0,0,1, 0,0,1,0, 1,0,0,0, 0,1,0,0],
-        arp:    [0,1,0,1, 0,1,0,1, 0,1,0,1, 0,1,0,1],
-      },
-      mutes: { kick: false, snare: false, hihat: false, bass: false, chords: false, arp: false, melody: false },
-      melody: new Array(16).fill(null), // { midi, name, hz }
-      vocal: {
-        enabled: false,
-        text: '',
-        voice: 'female', // female | male | robot
-        lang: 'ar',      // ar | en | fr
-        step: 0,         // 0..15 starting beat step
-        everyBars: 2,    // 1 | 2 | 4
-        rate: 0.96,
-        pitch: 1.15,
-        ducking: true,
-      },
-      theme: {
-        name: 'Disco Neon',
-        bgTop: '#0b0420', bgBottom: '#16052c',
-        primary: '#ec4899', secondary: '#06b6d4', tertiary: '#f59e0b',
-      }
-    };
-    let silentLiveMode = true;
-
-    const midiToFreq = m => 440 * Math.pow(2, (m - 69) / 12);
-    const freqToMidi = f => 69 + 12 * Math.log2(f / 440);
-    const midiToName = m => NOTE_NAMES[((Math.round(m) % 12) + 12) % 12] + (Math.floor(Math.round(m) / 12) - 1);
-    const nameToMidi = (str) => {
-      if (typeof str === 'number') return Math.round(str);
-      if (typeof str !== 'string') return null;
-      const m = str.trim().match(/^([A-Ga-g])([#b]?)(-?\d)$/);
-      if (!m) return null;
-      let idx = NOTE_NAMES.indexOf(m[1].toUpperCase());
-      if (m[2] === '#') idx += 1;
-      if (m[2] === 'b') idx -= 1;
-      return (parseInt(m[3], 10) + 1) * 12 + idx;
-    };
-    const isHex = c => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c);
-
-    function snapToScale(midi, keyName) {
-      const sc = SCALES[keyName] || SCALES.Em;
-      const base = Math.round(midi);
-      let best = base, bestDist = 99;
-      for (let d = -2; d <= 2; d++) {
-        const cand = base + d;
-        const pc = ((cand - sc.root) % 12 + 12) % 12;
-        if (sc.intervals.includes(pc) && Math.abs(cand - midi) < bestDist) {
-          best = cand; bestDist = Math.abs(cand - midi);
-        }
-      }
-      return best;
-    }
-
-    function getScaleNotes(keyName, oct = 5, count = 8) {
-      const sc = SCALES[keyName] || SCALES.Em;
-      const out = [];
-      let o = oct;
-      while (out.length < count) {
-        for (const iv of sc.intervals) {
-          if (out.length >= count) break;
-          const m = (o + 1) * 12 + sc.root + iv;
-          if (m >= 48 && m <= 88) out.push(m);
-        }
-        o++;
-      }
-      return out;
-    }
-
-    // Logging
-    let toolCallCount = 0;
-    const logs = [];
-    function logEvent(type, data) {
-      const ts = new Date().toLocaleTimeString('en-US', { hour12: false });
-      logs.unshift({ ts, type, data });
-      if (logs.length > 50) logs.pop();
-      renderEventLog();
-    }
-    function showToast(msg) {
-      document.getElementById('canvasToast').textContent = msg;
-    }
-    function showError(msg) {
-      const el = document.getElementById('errorBox');
-      if (!msg) { el.classList.add('hidden'); return; }
-      el.classList.remove('hidden');
-      el.textContent = '⚠️ ' + msg;
-    }
-    function showAiReply(msg) {
-      const el = document.getElementById('aiReplyBox');
-      if (!msg) { el.classList.add('hidden'); return; }
-      el.classList.remove('hidden');
-      el.textContent = '🤖 ' + msg;
-    }
-    function setAiHud(text, color = '#94a3b8') {
-      document.getElementById('aiHudText').textContent = text;
-      const led = document.getElementById('aiLed');
-      led.style.background = color;
-      led.style.boxShadow = `0 0 8px ${color}`;
-    }
-
-    // =========================================================================
-    // 2. DAW TOOL DECLARATIONS (Shared by BOTH Gemini Helium & Gemini Live!)
-    // =========================================================================
-    const DAW_TOOLS = [{
-      functionDeclarations: [
-        {
-          name: 'set_tempo_and_feel',
-          description: 'Change BPM tempo (80-155), musical key, swing feel (0 to 0.18), bassBoost (0.6 to 1.6), filterCutoff (400 to 6000), or synthWave.',
-          parameters: {
-            type: 'OBJECT',
-            properties: {
-              bpm: { type: 'INTEGER' },
-              key: { type: 'STRING', description: 'e.g. Em, Am, Dm, Gm, F#m, C, G, F' },
-              swing: { type: 'NUMBER' },
-              bassBoost: { type: 'NUMBER' },
-              filterCutoff: { type: 'NUMBER' },
-              delayMix: { type: 'NUMBER' },
-              synthWave: { type: 'STRING', enum: ['sawtooth', 'square', 'triangle', 'sine'] }
-            }
-          }
-        },
-        {
-          name: 'set_track_pattern',
-          description: 'Update the 16-step rhythm pattern (array of 16 integers: 0 or 1) and/or mute state for one or more tracks.',
-          parameters: {
-            type: 'OBJECT',
-            properties: {
-              kick:   { type: 'ARRAY', items: { type: 'INTEGER' } },
-              snare:  { type: 'ARRAY', items: { type: 'INTEGER' } },
-              hihat:  { type: 'ARRAY', items: { type: 'INTEGER' } },
-              bass:   { type: 'ARRAY', items: { type: 'INTEGER' } },
-              chords: { type: 'ARRAY', items: { type: 'INTEGER' } },
-              arp:    { type: 'ARRAY', items: { type: 'INTEGER' } },
-              mutes: {
-                type: 'OBJECT',
-                properties: {
-                  kick: { type: 'BOOLEAN' }, snare: { type: 'BOOLEAN' }, hihat: { type: 'BOOLEAN' },
-                  bass: { type: 'BOOLEAN' }, chords: { type: 'BOOLEAN' }, arp: { type: 'BOOLEAN' }, melody: { type: 'BOOLEAN' }
-                }
-              }
-            }
-          }
-        },
-        {
-          name: 'set_chords_and_bass',
-          description: 'Replace the 4-bar chord progression and matching bass root MIDI notes (around 33-50).',
-          parameters: {
-            type: 'OBJECT',
-            properties: {
-              chords: {
-                type: 'ARRAY',
-                description: 'Exactly 4 chords',
-                items: {
-                  type: 'OBJECT',
-                  properties: {
-                    name: { type: 'STRING', description: 'e.g. Am9, Fmaj7, Dm7, G13' },
-                    notes: { type: 'ARRAY', items: { type: 'INTEGER' }, description: '3-5 MIDI note numbers around 48-72' }
-                  },
-                  required: ['name', 'notes']
-                }
-              },
-              bassRoots: {
-                type: 'ARRAY',
-                items: { type: 'INTEGER' },
-                description: '4 MIDI root notes around 33-48'
-              }
-            }
-          }
-        },
-        {
-          name: 'set_melody',
-          description: 'Write a 16-step melody line (strings like "E5", "G5", "B5" or null for rest). Use empty array to clear.',
-          parameters: {
-            type: 'OBJECT',
-            properties: {
-              steps: { type: 'ARRAY', items: { type: 'STRING' }, description: '16 items, each note name like "E5" or "" for rest' }
-            },
-            required: ['steps']
-          }
-        },
-        {
-          name: 'set_visual_theme',
-          description: 'Update the 3D disco visualizer color palette in real time.',
-          parameters: {
-            type: 'OBJECT',
-            properties: {
-              name: { type: 'STRING' },
-              bgTop: { type: 'STRING', description: 'Hex color e.g. #0b0420' },
-              bgBottom: { type: 'STRING', description: 'Hex color e.g. #260738' },
-              primary: { type: 'STRING', description: 'Hex color e.g. #ec4899' },
-              secondary: { type: 'STRING', description: 'Hex color e.g. #06b6d4' },
-              tertiary: { type: 'STRING', description: 'Hex color e.g. #facc15' }
-            }
-          }
-        },
-        {
-          name: 'set_transport',
-          description: 'Start or pause the live music loop.',
-          parameters: {
-            type: 'OBJECT',
-            properties: {
-              action: { type: 'STRING', enum: ['play', 'pause'] }
-            },
-            required: ['action']
-          }
-        },
-        {
-          name: 'set_vocal_phrase',
-          description: 'Add, update, or remove a vocal lyric / spoken-sung phrase synced to the beat (e.g., female voice, male voice, or robot voice). Supports Arabic (ar), English (en), and French (fr).',
-          parameters: {
-            type: 'OBJECT',
-            properties: {
-              enabled: { type: 'BOOLEAN', description: 'True to enable/play the vocal phrase, false to turn it off' },
-              text: { type: 'STRING', description: 'The exact lyrics or phrase to perform' },
-              voice: { type: 'STRING', enum: ['female', 'male', 'robot'], description: 'Voice character' },
-              lang: { type: 'STRING', enum: ['ar', 'en', 'fr'], description: 'Language code of the phrase' },
-              step: { type: 'INTEGER', description: 'Starting 16th-note step in the bar (0, 4, 8, or 12 recommended for beat alignment)' },
-              everyBars: { type: 'INTEGER', description: 'Repeat every 1, 2, or 4 bars (2 or 4 recommended so it breathes)' },
-              rate: { type: 'NUMBER', description: 'Speech speed 0.75 to 1.3 (default 0.96)' },
-              pitch: { type: 'NUMBER', description: 'Voice pitch 0.7 to 1.7 (female ~1.18, male ~0.88, robot ~1.0)' }
-            },
-            required: ['enabled']
-          }
-        }
-      ]
-    }];
-
-    // Execute any tool call returned by Gemini Helium or Gemini Live
-    function executeToolCall(name, args = {}) {
-      toolCallCount++;
-      document.getElementById('toolCountBadge').textContent = `${toolCallCount} tool calls`;
-      logEvent(`tool:${name}`, args);
-
-      if (name === 'set_tempo_and_feel') {
-        if (typeof args.bpm === 'number') state.bpm = Math.max(80, Math.min(155, Math.round(args.bpm)));
-        if (args.key && SCALES[args.key]) state.key = args.key;
-        if (typeof args.swing === 'number') state.swing = Math.max(0, Math.min(0.2, args.swing));
-        if (typeof args.bassBoost === 'number') state.bassBoost = Math.max(0.5, Math.min(1.6, args.bassBoost));
-        if (typeof args.filterCutoff === 'number') state.filterCutoff = Math.max(350, Math.min(7000, args.filterCutoff));
-        if (typeof args.delayMix === 'number') state.delayMix = Math.max(0, Math.min(0.6, args.delayMix));
-        if (args.synthWave) state.synthWave = args.synthWave;
-      } else if (name === 'set_track_pattern') {
-        ['kick','snare','hihat','bass','chords','arp'].forEach(k => {
-          if (Array.isArray(args[k]) && args[k].length === 16) {
-            state.tracks[k] = args[k].map(v => v ? 1 : 0);
-          }
-        });
-        if (args.mutes && typeof args.mutes === 'object') {
-          state.mutes = { ...state.mutes, ...args.mutes };
-        }
-      } else if (name === 'set_chords_and_bass') {
-        if (Array.isArray(args.chords) && args.chords.length >= 1) {
-          state.chords = args.chords.slice(0, 4).map(c => ({
-            name: String(c.name || 'Ch'),
-            notes: Array.isArray(c.notes) ? c.notes.map(n => Math.max(36, Math.min(84, Math.round(n)))) : [52, 55, 59]
-          }));
-        }
-        if (Array.isArray(args.bassRoots) && args.bassRoots.length >= 1) {
-          state.bassRoots = args.bassRoots.slice(0, 4).map(n => Math.max(28, Math.min(55, Math.round(n))));
-        }
-      } else if (name === 'set_melody') {
-        if (Array.isArray(args.steps)) {
-          const next = new Array(16).fill(null);
-          for (let i = 0; i < Math.min(16, args.steps.length); i++) {
-            const raw = args.steps[i];
-            if (!raw || raw === 'rest' || raw === '-') continue;
-            const m = nameToMidi(raw);
-            if (m !== null && m >= 36 && m <= 96) {
-              next[i] = { midi: m, name: midiToName(m), hz: Number(midiToFreq(m).toFixed(1)) };
-            }
-          }
-          state.melody = next;
-          state.mutes.melody = false;
-        }
-      } else if (name === 'set_visual_theme') {
-        if (args.name) state.theme.name = String(args.name);
-        ['bgTop','bgBottom','primary','secondary','tertiary'].forEach(k => {
-          if (isHex(args[k])) state.theme[k] = args[k];
-        });
-        fx.lasers = 1.0;
-        spawnParticles(22, state.theme.primary, 1.5);
-      } else if (name === 'set_transport') {
-        if (args.action === 'play' && !isPlaying) togglePlay();
-        if (args.action === 'pause' && isPlaying) togglePlay();
-      } else if (name === 'set_vocal_phrase') {
-        if (typeof args.enabled === 'boolean') state.vocal.enabled = args.enabled;
-        if (typeof args.text === 'string') state.vocal.text = args.text.trim();
-        if (args.voice && ['female','male','robot'].includes(args.voice)) state.vocal.voice = args.voice;
-        if (args.lang && ['ar','en','fr'].includes(args.lang)) state.vocal.lang = args.lang;
-        if (typeof args.step === 'number') state.vocal.step = Math.max(0, Math.min(15, Math.round(args.step)));
-        if (typeof args.everyBars === 'number') state.vocal.everyBars = [1,2,4].includes(Math.round(args.everyBars)) ? Math.round(args.everyBars) : 2;
-        if (typeof args.rate === 'number') state.vocal.rate = Math.max(0.7, Math.min(1.4, args.rate));
-        if (typeof args.pitch === 'number') state.vocal.pitch = Math.max(0.6, Math.min(1.8, args.pitch));
-        if (state.vocal.enabled && state.vocal.text) {
-          // Preview once immediately on the next bar/beat feel
-          fx.lastNote = `🎤 ${state.vocal.text.slice(0, 22)}`;
-          fx.melody = 1.0;
-          showToast(`🎤 تمت إضافة الكلمات (${state.vocal.voice}): "${state.vocal.text}"`);
-        }
-      }
-
-      syncControls();
-      renderSequencer();
-      renderScalePads();
-      renderMelodyTimeline();
-      syncJsonEditor();
-      return { ok: true, applied: name };
-    }
-
-    function buildSystemPrompt() {
-      const humSummary = state.melody
-        .map((m, i) => m ? `step ${i+1}: ${m.name} (${m.hz}Hz)` : null)
-        .filter(Boolean).join(', ') || 'none yet';
-
-      const silentRule = silentLiveMode
-        ? `CRITICAL SILENT MODE RULE: DO NOT SPEAK AT ALL. Stay completely silent. Never say "Done", "Okay", "تم", or explain what you changed. Just silently listen and call the provided tool functions immediately so only the music changes without interrupting the user's creative flow!`
-        : `Respond very concisely in the SAME language the user uses (Arabic if they speak Arabic).`;
-
-      return `You are Gemini Helium, a real-time AI disco & electronic music producer, vocal arranger, and 3D lighting director inside a live Web Audio DAW.
-${silentRule}
-ALWAYS use the provided function tools to actually modify the live track, vocals/lyrics, and 3D visualizer whenever the user asks for a musical, lyric, or visual idea!
-YES, you CAN add lyrics / vocal phrases! Whenever the user gives you lyrics or says things like "add this line in a female voice" ("اضف هذه الجملة بصوت أنثى"), call set_vocal_phrase with enabled: true, exact text, matching lang (ar/en/fr), appropriate voice (female/male/robot), beat-aligned step (0, 4, 8, or 12), and everyBars (2 or 4 so it sits nicely in the groove).
-You can call multiple tools at once (e.g., set_tempo_and_feel + set_chords_and_bass + set_track_pattern + set_vocal_phrase + set_visual_theme).
-Keep chord progressions musical and rich (disco 7ths/9ths, funk, synthwave, house, techno, Arabic-inspired Hijaz/Phrygian dominant if requested!).
-Current live studio state:
-- BPM: ${state.bpm}
-- Key: ${state.key}
-- Chords: ${state.chords.map(c => c.name).join(' - ')}
-- Theme: ${state.theme.name} (${state.theme.primary} / ${state.theme.secondary})
-- Vocal phrase: ${state.vocal.enabled ? `"${state.vocal.text}" (${state.vocal.voice}, step ${state.vocal.step + 1}, every ${state.vocal.everyBars} bars)` : 'none'}
-- User's hummed melody notes: ${humSummary}
-- Current tracks: ${JSON.stringify(state.tracks)}
-- Mutes: ${JSON.stringify(state.mutes)}`;
-    }
-
-    // =========================================================================
-    // 3. API KEY MANAGEMENT (Local only — never sent except to Google API)
-    // =========================================================================
-    const STORAGE_KEY = 'helium_studio_gemini_api_key';
-    function getApiKey() { return localStorage.getItem(STORAGE_KEY) || ''; }
-    function updateKeyUi() {
-      const k = getApiKey();
-      const badge = document.getElementById('apiStatusBadge');
-      const drawer = document.getElementById('apiDrawer');
-      if (k) {
-        badge.textContent = `KEY: READY (•••${k.slice(-4)})`;
-        badge.className = 'px-2 py-0.5 rounded-full font-mono ltr bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
-        drawer.classList.add('hidden');
-      } else {
-        badge.textContent = 'KEY: NOT SET';
-        badge.className = 'px-2 py-0.5 rounded-full font-mono ltr bg-amber-500/15 text-amber-400 border border-amber-500/30';
-        drawer.classList.remove('hidden');
-      }
-    }
-
-    // =========================================================================
-    // 4. REAL GEMINI HELIUM (generateContent REST + Native Audio + Tool Loop)
-    // =========================================================================
-    async function callGeminiHelium({ textPrompt = '', audioBase64 = null, audioMime = 'audio/webm' }) {
-      const apiKey = getApiKey();
-      if (!apiKey) {
-        document.getElementById('apiDrawer').classList.remove('hidden');
-        showError('أدخل Gemini API Key أولاً من خانة الإعدادات بالأعلى لتفعيل الذكاء الاصطناعي الحقيقي!');
-        return;
-      }
-
-      const model = document.getElementById('heliumModelSelect').value || 'gemini-helium';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-
-      showError('');
-      setAiHud(`AI: ${model.toUpperCase()}...`, '#f59e0b');
-      showToast('⚡ Gemini Helium يحلل طلبك ويعدّل الموسيقى والـ 3D...');
-
-      const userParts = [];
-      if (audioBase64) {
-        userParts.push({ inline_data: { mime_type: audioMime, data: audioBase64 } });
-        userParts.push({ text: textPrompt || 'Listen to what the user just said (in Arabic or English) and update the live disco track and 3D visuals using your tools.' });
-      } else {
-        userParts.push({ text: textPrompt });
-      }
-
-      const payload = {
-        system_instruction: { parts: [{ text: buildSystemPrompt() }] },
-        contents: [{ role: 'user', parts: userParts }],
-        tools: DAW_TOOLS,
-        generationConfig: { temperature: 0.9 }
-      };
-
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey
-          },
-          body: JSON.stringify(payload)
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data?.error?.message || `HTTP ${res.status}`);
-        }
-
-        const parts = data?.candidates?.[0]?.content?.parts || [];
-        const executed = [];
-        const texts = [];
-
-        for (const p of parts) {
-          if (p.functionCall) {
-            executeToolCall(p.functionCall.name, p.functionCall.args || {});
-            executed.push(p.functionCall.name);
-          } else if (p.text) {
-            texts.push(p.text);
-          }
-        }
-
-        if (!isPlaying && executed.length > 0) togglePlay();
-
-        setAiHud('AI: READY', '#10b981');
-        const replyMsg = texts.join(' ').trim() || (executed.length ? `تم تحديث التراك عبر: ${executed.join(', ')}` : 'تم الاستلام!');
-        showAiReply(replyMsg);
-        showToast(executed.length ? `✨ تم التعديل المباشر (${executed.length} أدوات): ${executed.join(' · ')}` : replyMsg);
-      } catch (err) {
-        setAiHud('AI: ERROR', '#ef4444');
-        showError(`خطأ من ${model}: ${err.message}`);
-        logEvent('helium_error', { error: err.message });
-      }
-    }
-
-    // Native audio voice clip capture for Gemini Helium
-    let heliumRec = null;
-    let heliumChunks = [];
-    async function toggleHeliumVoice() {
-      initAudio();
-      const btn = document.getElementById('talkHeliumBtn');
-      if (heliumRec && heliumRec.state === 'recording') {
-        heliumRec.stop();
-        return;
-      }
-      if (!navigator.mediaDevices?.getUserMedia) {
-        showError('المايك غير متاح في هذه النافذة. على الهاتف افتح الملف عبر رابط https://');
-        return;
-      }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' :
-                     (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
-        heliumRec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-        heliumChunks = [];
-        heliumRec.ondataavailable = e => { if (e.data.size > 0) heliumChunks.push(e.data); };
-        heliumRec.onstop = () => {
-          stream.getTracks().forEach(t => t.stop());
-          btn.textContent = '🎙 تكلّم لـ Helium';
-          btn.classList.remove('glow-pink', 'border-pink-500');
-          const blob = new Blob(heliumChunks, { type: heliumRec.mimeType || 'audio/webm' });
-          const reader = new FileReader();
-          reader.onloadend = () => {
-            const b64 = String(reader.result).split(',')[1];
-            callGeminiHelium({ audioBase64: b64, audioMime: (heliumRec.mimeType || 'audio/webm').split(';')[0] });
-          };
-          reader.readAsDataURL(blob);
-        };
-        heliumRec.start();
-        btn.textContent = '⏹ إرسال الصوت';
-        btn.classList.add('glow-pink', 'border-pink-500');
-        showToast('🎙 أسمعك الآن! قل أي فايب ثم اضغط «إرسال الصوت»...');
-      } catch (err) {
-        showError('تعذّر الوصول للمايكروفون: ' + err.message);
-      }
-    }
-
-    // =========================================================================
-    // 5. REAL GEMINI LIVE (WebSocket BidiGenerateContent + Two-Way Audio + Tools)
-    // =========================================================================
-    let liveWs = null;
-    let liveMicStream = null;
-    let liveAudioNode = null;
-    let liveAudioCtx = null;
-    let liveNextPlayTime = 0;
-
-    function floatTo16BitPCMBase64(float32) {
-      const pcm16 = new Int16Array(float32.length);
-      for (let i = 0; i < float32.length; i++) {
-        const s = Math.max(-1, Math.min(1, float32[i]));
-        pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
-      }
-      const bytes = new Uint8Array(pcm16.buffer);
-      let bin = '';
-      for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
-      return btoa(bin);
-    }
-
-    function playLivePcm24k(base64) {
-      if (!audioCtx) initAudio();
-      const bin = atob(base64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const view = new DataView(bytes.buffer);
-      const samples = new Float32Array(bytes.length / 2);
-      for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(i * 2, true) / 32768;
-
-      const buf = audioCtx.createBuffer(1, samples.length, 24000);
-      buf.getChannelData(0).set(samples);
-      const src = audioCtx.createBufferSource();
-      src.buffer = buf;
-      const g = audioCtx.createGain();
-      g.gain.value = 0.9;
-      src.connect(g);
-      g.connect(audioCtx.destination);
-      const now = audioCtx.currentTime;
-      if (liveNextPlayTime < now) liveNextPlayTime = now + 0.04;
-      src.start(liveNextPlayTime);
-      liveNextPlayTime += buf.duration;
-    }
-
-    function stopLiveSession() {
-      if (liveWs) { try { liveWs.close(1000); } catch {} liveWs = null; }
-      if (liveAudioNode) { try { liveAudioNode.disconnect(); } catch {} liveAudioNode = null; }
-      if (liveMicStream) { liveMicStream.getTracks().forEach(t => t.stop()); liveMicStream = null; }
-      if (liveAudioCtx) { try { liveAudioCtx.close(); } catch {} liveAudioCtx = null; }
-      const btn = document.getElementById('liveBtn');
-      btn.classList.remove('glow-cyan', 'border-cyan-400');
-      document.getElementById('liveDot').classList.remove('pulse-dot');
-      document.getElementById('liveLabel').textContent = 'اتصال Gemini Live';
-      setAiHud('AI: READY', '#94a3b8');
-    }
-
-    async function toggleGeminiLive() {
-      if (liveWs) {
-        stopLiveSession();
-        showToast('تم إيقاف جلسة Gemini Live.');
-        return;
-      }
-      const apiKey = getApiKey();
-      if (!apiKey) {
-        document.getElementById('apiDrawer').classList.remove('hidden');
-        showError('أدخل Gemini API Key أولاً لتشغيل Gemini Live!');
-        return;
-      }
-      if (!navigator.mediaDevices?.getUserMedia) {
-        showError('المايك غير متاح هنا. على الهاتف افتح الملف عبر رابط https://');
-        return;
-      }
-
-      initAudio();
-      showError('');
-      const model = document.getElementById('liveModelSelect').value || 'gemini-live-1';
-      setAiHud('LIVE: CONNECTING...', '#22d3ee');
-
-      const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
-      liveWs = new WebSocket(wsUrl);
-
-      liveWs.onopen = () => {
-        liveWs.send(JSON.stringify({
-          setup: {
-            model: `models/${model}`,
-            generationConfig: {
-              responseModalities: ['AUDIO'],
-              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Puck' } } }
-            },
-            systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
-            tools: DAW_TOOLS
-          }
-        }));
-        logEvent('live_ws', { status: 'setup_sent', model });
-      };
-
-      liveWs.onmessage = async (evt) => {
-        let raw = evt.data;
-        if (raw instanceof Blob) raw = await raw.text();
-        let msg;
-        try { msg = JSON.parse(raw); } catch { return; }
-
-        if (msg.setupComplete) {
-          setAiHud(`LIVE: ${silentLiveMode ? 'SILENT' : model}`, '#22d3ee');
-          document.getElementById('liveBtn').classList.add('glow-cyan', 'border-cyan-400');
-          document.getElementById('liveDot').classList.add('pulse-dot');
-          document.getElementById('liveLabel').textContent = 'إنهاء Live';
-          showToast(silentLiveMode
-            ? '🔇 Gemini Live متصل بصمت! تكلم بحرية وسيعدّل الموسيقى والكلمات بدون أي رد صوتي مزعج.'
-            : '🟢 متصل بـ Gemini Live! تكلم مباشرة ليتحكم بالموسيقى والـ 3D لحظياً!');
-          startLiveMicStreaming();
-        }
-
-        if (msg.toolCall && Array.isArray(msg.toolCall.functionCalls)) {
-          const responses = msg.toolCall.functionCalls.map(fc => {
-            const result = executeToolCall(fc.name, fc.args || {});
-            return { name: fc.name, id: fc.id, response: { result } };
-          });
-          if (!isPlaying) togglePlay();
-          liveWs?.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
-          showToast(`⚡ ${responses.map(r => r.name).join(' · ')}`);
-        }
-
-        const parts = msg?.serverContent?.modelTurn?.parts || [];
-        for (const p of parts) {
-          if (!silentLiveMode && p.inlineData?.data && String(p.inlineData.mimeType || '').startsWith('audio/pcm')) {
-            playLivePcm24k(p.inlineData.data);
-          }
-          if (p.text && !silentLiveMode) showAiReply(p.text);
-        }
-      };
-
-      liveWs.onerror = () => {
-        showError('تعذّر الاتصال بـ Gemini Live WebSocket. تأكد من صلاحية المفتاح واسم النموذج.');
-        stopLiveSession();
-      };
-      liveWs.onclose = (e) => {
-        if (e.code !== 1000) logEvent('live_close', { code: e.code, reason: e.reason });
-        stopLiveSession();
-      };
-    }
-
-    async function startLiveMicStreaming() {
-      try {
-        liveMicStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-        const AC = window.AudioContext || window.webkitAudioContext;
-        liveAudioCtx = new AC({ sampleRate: 16000 });
-        const src = liveAudioCtx.createMediaStreamSource(liveMicStream);
-        liveAudioNode = liveAudioCtx.createScriptProcessor(4096, 1, 1);
-        liveAudioNode.onaudioprocess = (e) => {
-          if (!liveWs || liveWs.readyState !== WebSocket.OPEN) return;
-          const b64 = floatTo16BitPCMBase64(e.inputBuffer.getChannelData(0));
-          liveWs.send(JSON.stringify({
-            realtimeInput: { mediaChunks: [{ mimeType: 'audio/pcm;rate=16000', data: b64 }] }
-          }));
-        };
-        src.connect(liveAudioNode);
-        liveAudioNode.connect(liveAudioCtx.destination);
-      } catch (err) {
-        showError('فشل فتح المايك للجلسة المباشرة: ' + err.message);
-        stopLiveSession();
-      }
-    }
-
-    // =========================================================================
-    // 6. WEB AUDIO DISCO SYNTH ENGINE
-    // =========================================================================
-    let audioCtx = null, masterGain = null, analyser = null, delaySend = null, noiseBuffer = null, freqData = null;
-    let isPlaying = false, currentStep = 0, currentBar = 0, lookaheadTimer = null, nextNoteTime = 0;
-
-    function initAudio() {
-      if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
-      const AC = window.AudioContext || window.webkitAudioContext;
-      audioCtx = new AC();
-      const comp = audioCtx.createDynamicsCompressor();
-      comp.threshold.value = -14; comp.ratio.value = 6;
-      masterGain = audioCtx.createGain();
-      masterGain.gain.value = (parseFloat(document.getElementById('volSlider').value) / 100) * 0.85;
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 256;
-      freqData = new Uint8Array(analyser.frequencyBinCount);
-
-      delaySend = audioCtx.createGain();
-      delaySend.gain.value = state.delayMix;
-      const delay = audioCtx.createDelay(1.0);
-      delay.delayTime.value = (60 / state.bpm) * 0.75;
-      const fb = audioCtx.createGain(); fb.gain.value = 0.34;
-      const dlp = audioCtx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2200;
-      delaySend.connect(delay); delay.connect(dlp); dlp.connect(fb); fb.connect(delay); dlp.connect(comp);
-      comp.connect(masterGain); masterGain.connect(analyser); analyser.connect(audioCtx.destination);
-      window._comp = comp; window._delay = delay;
-
-      noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate);
-      const d = noiseBuffer.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    }
-
-    function playKick(t) {
-      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.frequency.setValueAtTime(148, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
-      g.gain.setValueAtTime(1.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
-      o.connect(g); g.connect(window._comp); o.start(t); o.stop(t + 0.38);
-    }
-    function playSnare(t) {
-      const s = audioCtx.createBufferSource(); s.buffer = noiseBuffer;
-      const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1750;
-      const g = audioCtx.createGain(); g.gain.setValueAtTime(0.45, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
-      s.connect(bp); bp.connect(g); g.connect(window._comp); g.connect(delaySend); s.start(t); s.stop(t + 0.21);
-    }
-    function playHat(t, open) {
-      const s = audioCtx.createBufferSource(); s.buffer = noiseBuffer;
-      const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = open ? 6800 : 8800;
-      const g = audioCtx.createGain(); const d = open ? 0.17 : 0.055;
-      g.gain.setValueAtTime(open ? 0.18 : 0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
-      s.connect(hp); hp.connect(g); g.connect(window._comp); s.start(t); s.stop(t + d + 0.01);
-    }
-    function playBass(t, midi, oct) {
-      const f = midiToFreq(midi + (oct ? 12 : 0));
-      const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator();
-      const lp = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
-      o1.type = state.synthWave; o2.type = 'square';
-      o1.frequency.value = f; o2.frequency.value = f * 0.5;
-      lp.type = 'lowpass'; lp.Q.value = 5;
-      lp.frequency.setValueAtTime(Math.min(4000, state.filterCutoff * 0.65 * state.bassBoost), t);
-      lp.frequency.exponentialRampToValueAtTime(190, t + 0.16);
-      g.gain.setValueAtTime(Math.min(0.46, 0.28 * state.bassBoost), t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-      o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(window._comp);
-      o1.start(t); o2.start(t); o1.stop(t + 0.24); o2.stop(t + 0.24);
-    }
-    function playChord(t, notes) {
-      const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(state.filterCutoff, t); lp.frequency.exponentialRampToValueAtTime(750, t + 0.34);
-      const g = audioCtx.createGain(); g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(0.16, t + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
-      lp.connect(g); g.connect(window._comp); g.connect(delaySend);
-      notes.forEach((m, i) => {
-        const o = audioCtx.createOscillator();
-        o.type = i % 2 === 0 ? 'triangle' : state.synthWave;
-        o.frequency.value = midiToFreq(m); o.detune.value = (i - 1.5) * 6;
-        o.connect(lp); o.start(t); o.stop(t + 0.38);
-      });
-    }
-    function playArp(t, midi) {
-      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.type = 'triangle'; o.frequency.value = midiToFreq(midi + 12);
-      g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.14, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-      o.connect(g); g.connect(window._comp); g.connect(delaySend); o.start(t); o.stop(t + 0.16);
-    }
-    function playLead(t, midi) {
-      const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o1.type = 'sawtooth'; o2.type = 'triangle';
-      const f = midiToFreq(midi); o1.frequency.value = f; o2.frequency.value = f * 2;
-      g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.2, t + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-      o1.connect(g); o2.connect(g); g.connect(window._comp); g.connect(delaySend);
-      o1.start(t); o2.start(t); o1.stop(t + 0.3); o2.stop(t + 0.3);
-    }
-
-    const fx = { kick: 0, snare: 0, bass: 0, chord: 0, melody: 0, lasers: 0, ballAngle: 0, floorScroll: 0, lastNote: null, notes: [], particles: [] };
-    function vis(t, cb) { setTimeout(cb, Math.max(0, (t - audioCtx.currentTime) * 1000)); }
-
-    function speakVocalPhrase() {
-      const v = state.vocal;
-      if (!v || !v.enabled || !v.text || !('speechSynthesis' in window)) return;
-      try {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(v.text);
-        const langMap = { ar: 'ar-SA', en: 'en-US', fr: 'fr-FR' };
-        u.lang = langMap[v.lang] || 'ar-SA';
-        u.rate = v.rate || 0.96;
-        u.pitch = v.pitch || (v.voice === 'female' ? 1.18 : (v.voice === 'male' ? 0.85 : 1.0));
-        u.volume = 1.0;
-
-        // Try to pick the best matching female/male voice for the chosen language
-        const voices = window.speechSynthesis.getVoices() || [];
-        const langPrefix = (v.lang || 'ar').toLowerCase();
-        const matching = voices.filter(vc => (vc.lang || '').toLowerCase().startsWith(langPrefix));
-        const femaleHints = /female|woman|girl|zeina|laila|sara|salma|amira|samantha|victoria|karen|zira|aria|amelie|audrey|hortense|julie|google.*fr|google.*en/i;
-        const maleHints = /male|man|boy|tarik|maged|omar|daniel|alex|david|mark|thomas|nicolas/i;
-        let chosen = null;
-        if (v.voice === 'female') chosen = matching.find(vc => femaleHints.test(vc.name)) || matching[0];
-        else if (v.voice === 'male') chosen = matching.find(vc => maleHints.test(vc.name)) || matching[0];
-        else chosen = matching[0];
-        if (chosen) u.voice = chosen;
-
-        // Gentle ducking so vocal sits cleanly centered in the mix
-        const baseVol = masterGain ? (parseFloat(document.getElementById('volSlider').value) / 100) * 0.85 : 0.65;
-        if (v.ducking && masterGain && audioCtx) {
-          masterGain.gain.setTargetAtTime(baseVol * 0.62, audioCtx.currentTime, 0.04);
-        }
-        u.onend = u.onerror = () => {
-          if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(baseVol, audioCtx.currentTime, 0.12);
-        };
-        window.speechSynthesis.speak(u);
-      } catch {}
-    }
-
-    function scheduleStep(step, bar, t) {
-      const ch = state.chords[bar % state.chords.length] || state.chords[0];
-      const br = state.bassRoots[bar % state.bassRoots.length] || 40;
-      if (window._delay) window._delay.delayTime.setTargetAtTime((60 / state.bpm) * 0.75, t, 0.05);
-      if (delaySend) delaySend.gain.setTargetAtTime(state.delayMix, t, 0.05);
-
-      if (!state.mutes.kick && state.tracks.kick[step]) { playKick(t); vis(t, () => { fx.kick = 1; spawnParticles(12, state.theme.primary); }); }
-      if (!state.mutes.snare && state.tracks.snare[step]) { playSnare(t); vis(t, () => { fx.snare = 1; fx.lasers = 1; spawnParticles(9, '#ffffff'); }); }
-      if (!state.mutes.hihat && state.tracks.hihat[step]) { playHat(t, step % 4 === 2); }
-      if (!state.mutes.bass && state.tracks.bass[step]) { playBass(t, br, step % 2 === 1); vis(t, () => { fx.bass = 1; fx.notes.push({ x: -1.3, z: 1, c: state.theme.secondary }); }); }
-      if (!state.mutes.chords && state.tracks.chords[step]) { playChord(t, ch.notes); vis(t, () => { fx.chord = 1; fx.notes.push({ x: 0, z: 1, c: '#c084fc' }); }); }
-      if (!state.mutes.arp && state.tracks.arp[step]) { playArp(t, ch.notes[step % ch.notes.length]); vis(t, () => { fx.notes.push({ x: 0.75, z: 1, c: state.theme.tertiary }); }); }
-      if (!state.mutes.melody && state.melody[step]) {
-        const m = state.melody[step]; playLead(t, m.midi);
-        vis(t, () => { fx.melody = 1; fx.lastNote = m.name; fx.notes.push({ x: 1.4, z: 1, c: state.theme.primary }); });
-      }
-      if (state.vocal.enabled && state.vocal.text && step === state.vocal.step && (bar % state.vocal.everyBars === 0)) {
-        vis(t, () => {
-          fx.lastNote = `🎤 ${state.vocal.text.slice(0, 26)}`;
-          fx.melody = 1.0;
-          fx.lasers = 0.9;
-          speakVocalPhrase();
-        });
-      }
-      vis(t, () => {
-        highlightPlayhead(step);
-        document.getElementById('hudChord').textContent = ch.name;
-        document.getElementById('beatBadge').textContent = `${(bar % 4) + 1}.${Math.floor(step / 4) + 1}`;
-        document.querySelectorAll('.beat-led').forEach((l, i) => {
-          l.style.background = i === Math.floor(step / 4) ? state.theme.primary : 'rgba(255,255,255,0.2)';
-        });
-      });
-    }
-
-    function scheduler() {
-      const sps = (60 / state.bpm) / 4;
-      while (nextNoteTime < audioCtx.currentTime + 0.12) {
-        const sw = (currentStep % 2 === 1) ? sps * state.swing : 0;
-        scheduleStep(currentStep, currentBar, nextNoteTime + sw);
-        nextNoteTime += sps;
-        currentStep = (currentStep + 1) % 16;
-        if (currentStep === 0) currentBar = (currentBar + 1) % 4;
-      }
-    }
-
-    function togglePlay() {
-      initAudio();
-      if (!isPlaying) {
-        isPlaying = true; currentStep = 0; currentBar = 0;
-        nextNoteTime = audioCtx.currentTime + 0.05;
-        lookaheadTimer = setInterval(scheduler, 25);
-        document.getElementById('playIcon').textContent = '⏸';
-        document.getElementById('playLabel').textContent = 'إيقاف';
-      } else {
-        isPlaying = false; clearInterval(lookaheadTimer);
-        document.getElementById('playIcon').textContent = '▶';
-        document.getElementById('playLabel').textContent = 'تشغيل';
-        highlightPlayhead(-1);
-      }
-    }
-
-    // =========================================================================
-    // 7. AUTOCORRELATION HUM-TO-MIDI (Real Pitch Detection + Scale Snap)
-    // =========================================================================
-    let micActive = false, micStream = null, micAnalyser = null, micBuf = null, micRaf = null, lastHumStep = -1;
-    function detectPitch(buf, sr) {
-      let rms = 0; for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
-      if (Math.sqrt(rms / buf.length) < 0.022) return null;
-      const minLag = Math.floor(sr / 1000), maxLag = Math.floor(sr / 85);
-      let best = -1, bestC = 0;
-      for (let lag = minLag; lag <= maxLag && lag < buf.length / 2; lag++) {
-        let s = 0, n1 = 0, n2 = 0;
-        for (let i = 0; i < buf.length - lag; i++) { s += buf[i] * buf[i + lag]; n1 += buf[i]*buf[i]; n2 += buf[i+lag]*buf[i+lag]; }
-        const c = s / (Math.sqrt(n1 * n2) || 1);
-        if (c > bestC) { bestC = c; best = lag; }
-      }
-      return (bestC > 0.84 && best > 0) ? { hz: sr / best } : null;
-    }
-
-    function humLoop() {
-      if (!micActive) return;
-      micAnalyser.getFloatTimeDomainData(micBuf);
-      const r = detectPitch(micBuf, audioCtx.sampleRate);
-      if (r) {
-        const raw = freqToMidi(r.hz);
-        const snap = document.getElementById('scaleSnapToggle').checked ? snapToScale(raw, state.key) : Math.round(raw);
-        const name = midiToName(snap);
-        document.getElementById('pitchText').textContent = `HUM: ${r.hz.toFixed(0)}Hz → ${name}`;
-        document.getElementById('pitchLed').style.background = '#ec4899';
-        const st = isPlaying ? currentStep : 0;
-        if (st !== lastHumStep) {
-          state.melody[st] = { midi: snap, name, hz: Number(r.hz.toFixed(1)) };
-          lastHumStep = st;
-          renderMelodyTimeline(); syncJsonEditor();
-        }
-      } else {
-        document.getElementById('pitchText').textContent = 'MIC: LISTENING...';
-        document.getElementById('pitchLed').style.background = '#22c55e';
-      }
-      micRaf = requestAnimationFrame(humLoop);
-    }
-
-    async function toggleHum() {
-      initAudio();
-      if (micActive) {
-        micActive = false; cancelAnimationFrame(micRaf);
-        micStream?.getTracks().forEach(t => t.stop());
-        document.getElementById('humBtn').classList.remove('glow-pink', 'border-pink-500');
-        document.getElementById('humDot').classList.remove('pulse-dot');
-        document.getElementById('humLabel').textContent = 'دندن (H)';
-        document.getElementById('pitchText').textContent = 'MIC: IDLE';
-        document.getElementById('pitchLed').style.background = '#94a3b8';
-        return;
-      }
-      if (!navigator.mediaDevices?.getUserMedia) {
-        showError('المايك غير متاح هنا. على الهاتف افتح الملف عبر رابط https://');
-        return;
-      }
-      try {
-        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        micAnalyser = audioCtx.createAnalyser(); micAnalyser.fftSize = 2048;
-        micBuf = new Float32Array(2048);
-        audioCtx.createMediaStreamSource(micStream).connect(micAnalyser);
-        micActive = true;
-        document.getElementById('humBtn').classList.add('glow-pink', 'border-pink-500');
-        document.getElementById('humDot').classList.add('pulse-dot');
-        document.getElementById('humLabel').textContent = 'إيقاف الدندنة';
-        if (!isPlaying) togglePlay();
-        humLoop();
-      } catch (err) {
-        showError('تم رفض صلاحية المايكروفون: ' + err.message);
-      }
-    }
-
-    // =========================================================================
-    // 8. 3D PROJECTED DISCO VISUALIZER (Custom Canvas 3D)
-    // =========================================================================
-    const canvas = document.getElementById('stage3d');
-    const ctx = canvas.getContext('2d');
-    let cw = 0, ch = 0;
-    function resize() {
-      const r = canvas.parentElement.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      cw = Math.max(300, r.width); ch = Math.max(240, r.height);
-      canvas.width = Math.floor(cw * dpr); canvas.height = Math.floor(ch * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    window.addEventListener('resize', resize); resize();
-
-    function spawnParticles(n, color) {
-      for (let i = 0; i < n; i++) {
-        const a = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 4;
-        fx.particles.push({ x: 0, y: 0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, sz: 2 + Math.random() * 3, color });
-      }
-      if (fx.particles.length > 120) fx.particles.splice(0, fx.particles.length - 120);
-    }
-    const hexRgb = h => {
-      const s = isHex(h) ? h.slice(1) : 'ec4899';
-      return { r: parseInt(s.slice(0,2),16), g: parseInt(s.slice(2,4),16), b: parseInt(s.slice(4,6),16) };
-    };
-    const hexA = (h, a) => { const {r,g,b} = hexRgb(h); return `rgba(${r},${g},${b},${Math.max(0,Math.min(1,a))})`; };
-
-    let lastT = performance.now();
-    function render3D(now) {
-      const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
-      const th = state.theme;
-      fx.kick = Math.max(0, fx.kick - dt * 4.8);
-      fx.snare = Math.max(0, fx.snare - dt * 5);
-      fx.melody = Math.max(0, fx.melody - dt * 3.5);
-      fx.lasers = Math.max(0, fx.lasers - dt * 1.8);
-      const sf = isPlaying ? state.bpm / 120 : 0.25;
-      fx.ballAngle += dt * (0.65 + fx.kick * 0.7) * sf;
-      fx.floorScroll = (fx.floorScroll + dt * 1.45 * sf) % 1;
-
-      const bg = ctx.createLinearGradient(0, 0, 0, ch);
-      bg.addColorStop(0, th.bgTop); bg.addColorStop(0.55, th.bgBottom); bg.addColorStop(1, '#04020a');
-      ctx.fillStyle = bg; ctx.fillRect(0, 0, cw, ch);
-
-      const cx = cw / 2, hy = ch * 0.56, by = ch * 0.31, br = Math.min(cw, ch) * 0.16 * (1 + fx.kick * 0.08);
-      const halo = ctx.createRadialGradient(cx, by, br * 0.2, cx, by, br * 3.5);
-      halo.addColorStop(0, hexA(th.primary, 0.28 + fx.kick * 0.25)); halo.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = halo; ctx.fillRect(0, 0, cw, ch);
-
-      // Lasers
-      for (let i = 0; i < 6; i++) {
-        const ph = now * 0.0012 * sf + i * (Math.PI / 3);
-        const lg = ctx.createLinearGradient(cx, by, cx + Math.sin(ph) * cw * 0.6, ch);
-        lg.addColorStop(0, hexA(i % 2 ? th.secondary : th.primary, 0.12 + fx.lasers * 0.22));
-        lg.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.strokeStyle = lg; ctx.lineWidth = 2 + fx.snare * 5;
-        ctx.beginPath(); ctx.moveTo(cx, by); ctx.lineTo(cx + Math.sin(ph) * cw * 0.6, ch); ctx.stroke();
-      }
-
-      // Tunnel rings
-      for (let i = 0; i < 6; i++) {
-        const z = ((i / 6) + fx.floorScroll * 0.45) % 1;
-        const r = br * 1.2 + Math.pow(z, 1.8) * Math.max(cw, ch) * 0.7;
-        ctx.strokeStyle = hexA(i % 2 ? th.primary : th.secondary, (1 - z) * (0.28 + fx.kick * 0.28));
-        ctx.lineWidth = 1.2 + (1 - z) * 2.2;
-        ctx.beginPath(); ctx.ellipse(cx, by + (hy - by) * z * 0.25, r, r * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
-      }
-
-      // Floor grid + MIDI highway
-      ctx.save(); ctx.beginPath(); ctx.rect(0, hy, cw, ch - hy); ctx.clip();
-      ctx.strokeStyle = hexA(th.primary, 0.45); ctx.lineWidth = 1.1;
-      for (let i = -10; i <= 10; i++) { ctx.beginPath(); ctx.moveTo(cx + i * 24, hy); ctx.lineTo(cx + i * 165, ch + 40); ctx.stroke(); }
-      for (let i = 0; i < 10; i++) {
-        const z = ((i / 10) + fx.floorScroll * 0.2) % 1;
-        const y = hy + Math.pow(z, 2.2) * (ch - hy);
-        ctx.strokeStyle = hexA(th.secondary, 0.14 + z * 0.5); ctx.lineWidth = 0.8 + z * 1.6;
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke();
-      }
-      const lTop = 76, lBot = Math.min(cw * 0.65, 380);
-      for (let i = fx.notes.length - 1; i >= 0; i--) {
-        const n = fx.notes[i]; n.z -= dt * 1.1 * sf;
-        if (n.z <= 0) { fx.notes.splice(i, 1); continue; }
-        const d = 1 - n.z, py = hy + Math.pow(d, 1.9) * (ch - hy);
-        const lw = lTop + (lBot - lTop) * Math.pow(d, 1.9);
-        const px = cx + n.x * lw * 0.26;
-        ctx.fillStyle = n.c; ctx.beginPath(); ctx.roundRect(px - (12 + d*26)/2, py - 4, 12 + d*26, 4 + d*6, 3); ctx.fill();
-      }
-      ctx.restore();
-
-      // FFT ring
-      if (analyser && freqData && isPlaying) analyser.getByteFrequencyData(freqData);
-      for (let i = 0; i < 36; i++) {
-        const a = (i / 36) * Math.PI * 2 + fx.ballAngle * 0.25;
-        const v = (freqData && isPlaying) ? freqData[(i * 2) % freqData.length] / 255 : 0.12;
-        const r1 = br * 1.18, r2 = r1 + 6 + v * 34;
-        ctx.strokeStyle = i % 2 ? th.secondary : th.primary; ctx.lineWidth = 3; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r1, by + Math.sin(a) * r1); ctx.lineTo(cx + Math.cos(a) * r2, by + Math.sin(a) * r2); ctx.stroke();
-      }
-
-      // 3D Disco ball
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, by - br); ctx.stroke();
-      ctx.fillStyle = '#110b22'; ctx.beginPath(); ctx.arc(cx, by, br, 0, Math.PI * 2); ctx.fill();
-      for (let lat = 0; lat < 9; lat++) {
-        const t = ((lat + 0.5) / 9 - 0.5) * Math.PI;
-        for (let lon = 0; lon < 16; lon++) {
-          const p = (lon / 16) * Math.PI * 2 + fx.ballAngle;
-          const x = Math.cos(t) * Math.sin(p), y = Math.sin(t), z = Math.cos(t) * Math.cos(p);
-          if (z < -0.05) continue;
-          const sp = Math.sin(lon * 3.7 + lat * 2.3 + fx.ballAngle * 6) * 0.5 + 0.5;
-          const base = sp > 0.78 - fx.kick * 0.2 ? {r:255,g:255,b:255} : ((lat+lon)%2 ? hexRgb(th.primary) : hexRgb(th.secondary));
-          const lt = 0.25 + z * 0.75 * (0.75 + fx.kick * 0.3);
-          const sz = Math.max(2.5, br * 0.23 * (0.45 + z * 0.6));
-          ctx.fillStyle = `rgb(${Math.min(255,base.r*lt|0)},${Math.min(255,base.g*lt|0)},${Math.min(255,base.b*lt|0)})`;
-          ctx.fillRect(cx + x * br * 0.96 - sz/2, by + y * br * 0.96 - sz*0.42, sz * Math.max(0.35, Math.cos(p)), sz * 0.84);
-        }
-      }
-
-      // Particles
-      for (let i = fx.particles.length - 1; i >= 0; i--) {
-        const p = fx.particles[i]; p.x += p.vx; p.y += p.vy; p.life -= dt * 1.4;
-        if (p.life <= 0) { fx.particles.splice(i, 1); continue; }
-        ctx.fillStyle = hexA(p.color, p.life); ctx.beginPath(); ctx.arc(cx + p.x, by + p.y, p.sz * p.life, 0, Math.PI * 2); ctx.fill();
-      }
-      if (fx.melody > 0.08 && fx.lastNote) {
-        ctx.font = 'bold 16px ui-monospace, monospace'; ctx.textAlign = 'center';
-        ctx.fillStyle = hexA('#fde047', fx.melody); ctx.fillText(`♪ ${fx.lastNote}`, cx, by - br - 16);
-      }
-      requestAnimationFrame(render3D);
-    }
-
-    // =========================================================================
-    // 9. UI RENDERING & WIRING
-    // =========================================================================
-    function renderSequencer() {
-      const c = document.getElementById('sequencerRows'); c.innerHTML = '';
-      TRACK_META.forEach(m => {
-        const row = document.createElement('div'); row.className = 'flex items-center gap-2';
-        const mb = document.createElement('button');
-        const muted = state.mutes[m.key];
-        mb.className = 'w-28 shrink-0 text-start px-2.5 py-1.5 rounded-lg border text-xs flex items-center justify-between cursor-pointer';
-        mb.style.borderColor = muted ? 'var(--border)' : hexA(m.color, 0.55);
-        mb.style.background = muted ? 'var(--content)' : hexA(m.color, 0.14);
-        mb.style.opacity = muted ? '0.55' : '1';
-        mb.innerHTML = `<span class="font-semibold">${m.ar}</span><span class="w-2 h-2 rounded-full" style="background:${muted?'#64748b':m.color}"></span>`;
-        mb.onclick = () => { state.mutes[m.key] = !state.mutes[m.key]; renderSequencer(); syncJsonEditor(); };
-        row.appendChild(mb);
-
-        const g = document.createElement('div'); g.className = 'grid-16 gap-1 flex-1 ltr';
-        for (let s = 0; s < 16; s++) {
-          const b = document.createElement('button');
-          const act = !!state.tracks[m.key][s];
-          b.dataset.step = s;
-          b.className = 'step-btn h-7 rounded-md border cursor-pointer';
-          b.style.borderColor = act ? m.color : (s % 4 === 0 ? 'rgba(148,163,184,0.45)' : 'var(--border)');
-          b.style.background = act ? m.color : 'var(--content)';
-          b.style.opacity = (act && muted) ? '0.35' : '1';
-          b.onclick = () => { state.tracks[m.key][s] = act ? 0 : 1; renderSequencer(); syncJsonEditor(); };
-          g.appendChild(b);
-        }
-        row.appendChild(g); c.appendChild(row);
-      });
-    }
-
-    function highlightPlayhead(step) {
-      document.querySelectorAll('.step-btn').forEach(b => b.classList.toggle('step-playhead', parseInt(b.dataset.step) === step));
-    }
-
-    function renderScalePads() {
-      const g = document.getElementById('scalePadGrid'); g.innerHTML = '';
-      getScaleNotes(state.key, 5, 8).forEach((midi, i) => {
-        const name = midiToName(midi);
-        const b = document.createElement('button');
-        b.className = 'rounded-xl py-3.5 px-2 border border-[var(--border)] bg-[var(--content)] hover:border-pink-400 active:scale-95 transition flex flex-col items-center cursor-pointer';
-        b.innerHTML = `<span class="font-mono font-bold text-sm" style="color:${i%2?'#06b6d4':'#ec4899'}">${name}</span><span class="font-mono text-xs text-[var(--muted-foreground)]">${midiToFreq(midi).toFixed(0)}Hz</span>`;
-        b.onclick = () => {
-          initAudio(); playLead(audioCtx.currentTime, midi);
-          const st = isPlaying ? currentStep : Math.max(0, state.melody.findIndex(x => x === null));
-          state.melody[st] = { midi, name, hz: Number(midiToFreq(midi).toFixed(1)) };
-          renderMelodyTimeline(); syncJsonEditor();
-        };
-        g.appendChild(b);
-      });
-    }
-
-    function renderMelodyTimeline() {
-      const c = document.getElementById('melodyTimeline'); c.innerHTML = '';
-      let cnt = 0;
-      for (let s = 0; s < 16; s++) {
-        const e = state.melody[s]; if (e) cnt++;
-        const cell = document.createElement('button');
-        cell.className = 'h-9 rounded-lg border text-xs font-mono cursor-pointer';
-        cell.style.borderColor = e ? '#ec4899' : 'var(--border)';
-        cell.style.background = e ? 'rgba(236,72,153,0.18)' : 'var(--content)';
-        cell.textContent = e ? e.name : String(s + 1);
-        cell.onclick = () => { state.melody[s] = null; renderMelodyTimeline(); syncJsonEditor(); };
-        c.appendChild(cell);
-      }
-      document.getElementById('melodyCountLabel').textContent = `${cnt} notes`;
-    }
-
-    function renderEventLog() {
-      document.getElementById('eventLog').innerHTML = logs.map(l =>
-        `<div class="border-b border-[var(--border)]/60 pb-1"><span class="text-cyan-400">[${l.ts}]</span> <span class="text-pink-400 font-bold">${l.type}</span> <span class="text-[var(--muted-foreground)]">${JSON.stringify(l.data)}</span></div>`
-      ).join('');
-    }
-
-    function syncControls() {
-      document.getElementById('bpmSlider').value = state.bpm;
-      document.getElementById('bpmVal').textContent = `${state.bpm} BPM`;
-      document.getElementById('keySelect').value = state.key;
-      document.getElementById('hudKey').textContent = state.key;
-      document.getElementById('hudTheme').textContent = state.theme.name;
-    }
-
-    function syncJsonEditor() {
-      document.getElementById('jsonEditor').value = JSON.stringify({
-        bpm: state.bpm, key: state.key, theme: state.theme,
-        chords: state.chords, bassRoots: state.bassRoots,
-        tracks: state.tracks, mutes: state.mutes,
-        vocal: state.vocal,
-        melody: state.melody.map(m => m ? m.name : null)
-      }, null, 2);
-    }
-
-    // Wire events
-    document.getElementById('playBtn').onclick = togglePlay;
-    document.getElementById('liveBtn').onclick = toggleGeminiLive;
-    document.getElementById('silentLiveBtn').onclick = () => {
-      silentLiveMode = !silentLiveMode;
-      const b = document.getElementById('silentLiveBtn');
-      if (silentLiveMode) {
-        b.textContent = '🔇 Live صامت';
-        b.className = 'px-3 py-2 rounded-xl text-xs font-semibold border border-emerald-500/50 bg-emerald-500/15 text-[var(--foreground)] hover:bg-emerald-500/25 transition cursor-pointer';
-        showToast('🔇 وضع الصمت مفعّل: Gemini Live يسمع ويعدّل فقط بدون كلام.');
-      } else {
-        b.textContent = '🔊 Live يتكلم';
-        b.className = 'px-3 py-2 rounded-xl text-xs font-semibold border border-amber-500/50 bg-amber-500/15 text-[var(--foreground)] hover:bg-amber-500/25 transition cursor-pointer';
-        showToast('🔊 تم السماح لـ Gemini Live بالرد الصوتي.');
-      }
-      if (liveWs && liveWs.readyState === WebSocket.OPEN) {
-        setAiHud(`LIVE: ${silentLiveMode ? 'SILENT' : 'AUDIO'}`, '#22d3ee');
-      }
-    };
-    document.getElementById('humBtn').onclick = toggleHum;
-    document.getElementById('talkHeliumBtn').onclick = toggleHeliumVoice;
-    document.getElementById('settingsBtn').onclick = () => document.getElementById('apiDrawer').classList.toggle('hidden');
-    document.getElementById('saveKeyBtn').onclick = () => {
-      const val = document.getElementById('apiKeyInput').value.trim();
-      if (val) localStorage.setItem(STORAGE_KEY, val);
-      document.getElementById('apiKeyInput').value = '';
-      updateKeyUi(); showError(''); showToast('تم حفظ مفتاح Gemini API محلياً ✓ جاهز للتشغيل!');
-    };
-    document.getElementById('clearKeyBtn').onclick = () => { localStorage.removeItem(STORAGE_KEY); updateKeyUi(); };
-    document.getElementById('sendHeliumBtn').onclick = () => {
-      const inp = document.getElementById('aiInput');
-      if (inp.value.trim()) { callGeminiHelium({ textPrompt: inp.value.trim() }); inp.value = ''; }
-    };
-    document.getElementById('aiInput').onkeydown = e => {
-      if (e.key === 'Enter' && e.target.value.trim()) { callGeminiHelium({ textPrompt: e.target.value.trim() }); e.target.value = ''; }
-    };
-    document.querySelectorAll('.idea-chip').forEach(b => b.onclick = () => callGeminiHelium({ textPrompt: b.dataset.prompt }));
-    document.getElementById('bpmSlider').oninput = e => { state.bpm = parseInt(e.target.value); syncControls(); syncJsonEditor(); };
-    document.getElementById('keySelect').onchange = e => { state.key = e.target.value; syncControls(); renderScalePads(); syncJsonEditor(); };
-    document.getElementById('volSlider').oninput = e => { if (masterGain) masterGain.gain.value = (e.target.value / 100) * 0.85; };
-    document.getElementById('clearMelodyBtn').onclick = () => { state.melody = new Array(16).fill(null); renderMelodyTimeline(); syncJsonEditor(); };
-    document.getElementById('demoHumBtn').onclick = () => {
-      const notes = getScaleNotes(state.key, 5, 8);
-      state.melody = new Array(16).fill(null);
-      [[0,0],[2,2],[4,4],[6,3],[8,2],[10,4],[12,5],[14,2]].forEach(([s,d]) => {
-        const m = notes[d % notes.length]; state.melody[s] = { midi: m, name: midiToName(m), hz: Number(midiToFreq(m).toFixed(1)) };
-      });
-      renderMelodyTimeline(); syncJsonEditor(); if (!isPlaying) togglePlay();
-    };
-    document.getElementById('clearLogBtn').onclick = () => { logs.length = 0; renderEventLog(); };
-    document.getElementById('applyJsonBtn').onclick = () => {
-      try {
-        const p = JSON.parse(document.getElementById('jsonEditor').value);
-        if (p.bpm) state.bpm = Math.max(80, Math.min(155, p.bpm));
-        if (p.key && SCALES[p.key]) state.key = p.key;
-        if (p.theme) state.theme = { ...state.theme, ...p.theme };
-        if (p.chords) state.chords = p.chords;
-        if (p.bassRoots) state.bassRoots = p.bassRoots;
-        if (p.tracks) state.tracks = p.tracks;
-        if (p.mutes) state.mutes = p.mutes;
-        if (p.vocal) state.vocal = { ...state.vocal, ...p.vocal };
-        syncControls(); renderSequencer(); renderScalePads(); showError(''); showToast('تم تطبيق JSON مباشرة ⚡');
-      } catch (e) { showError('JSON Error: ' + e.message); }
-    };
-    document.querySelectorAll('.pill-tab').forEach(b => b.onclick = () => {
-      document.querySelectorAll('.pill-tab').forEach(x => x.dataset.active = String(x === b));
-      ['sequencer','humpad','tools'].forEach(id => document.getElementById(`tab-${id}`).classList.toggle('hidden', id !== b.dataset.tab));
-      if (b.dataset.tab === 'tools') syncJsonEditor();
-    });
-    window.addEventListener('keydown', e => {
-      if (['input','textarea','select'].includes((e.target.tagName||'').toLowerCase())) return;
-      if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
-      if (e.key.toLowerCase() === 'h') toggleHum();
-    });
-
-    updateKeyUi();
-    syncControls();
-    renderSequencer();
-    renderScalePads();
-    renderMelodyTimeline();
-    syncJsonEditor();
-    requestAnimationFrame(render3D);
-  })();
-  </script>
+  <!-- Collapsible Studio Control Drawer -->
+  <aside class="studio-drawer" id="studio-drawer" aria-label="Studio Control Drawer">
+    <nav class="drawer-tabs" role="tablist">
+      <button class="tab-btn active" role="tab" data-tab="helium" id="tab-btn-helium">أوامر Helium</button>
+      <button class="tab-btn" role="tab" data-tab="sequencer" id="tab-btn-sequencer">المعزف</button>
+      <button class="tab-btn" role="tab" data-tab="hum" id="tab-btn-hum">الدندنة</button>
+    </nav>
+
+    <!-- TAB 1: Live Coder (Helium Tools + Presets + JSON Log + WebSocket Bridge) -->
+    <section class="tab-panel active" id="panel-helium" role="tabpanel">
+      <div class="panel-section">
+        <div class="section-head">
+          <h2>ستايلات سريعة</h2>
+          <span class="hint">بدون قطع الإيقاع</span>
+        </div>
+        <div class="preset-grid" id="preset-grid"></div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-head">
+          <h2>سجل استدعاءات الأدوات</h2>
+          <button class="mini-btn" id="btn-copy-log" type="button">نسخ JSON</button>
+        </div>
+        <div class="tool-log" id="tool-log" dir="ltr">
+          <div class="log-empty">Function calls appear here in real time…</div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-head">
+          <h2>ربط مباشر (WebSocket Bridge)</h2>
+          <span class="bridge-status" id="bridge-status" dir="ltr">OFFLINE</span>
+        </div>
+        <div class="bridge-row" dir="ltr">
+          <input type="text" id="ws-url" value="ws://localhost:8787" aria-label="WebSocket URL" />
+          <button class="mini-btn primary" id="btn-ws-connect" type="button">Connect</button>
+        </div>
+        <p class="micro-note">اربط Gemini Live أو Antigravity عبر <code>window.GeminiHeliumStudio</code> أو سيرفر <code>node bridge/server.js</code>.</p>
+      </div>
+    </section>
+
+    <!-- TAB 2: 16-Step Sequencer & Master Synth Mix -->
+    <section class="tab-panel" id="panel-sequencer" role="tabpanel">
+      <div class="panel-section">
+        <div class="section-head">
+          <h2>مصفوفة الإيقاع (16-Step)</h2>
+          <span class="hint" dir="ltr">4-ON-THE-FLOOR</span>
+        </div>
+        <div class="sequencer-grid" id="sequencer-grid" dir="ltr"></div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-head">
+          <h2>التحكم الحي بالصوت</h2>
+          <span class="hint">Live Mix</span>
+        </div>
+        <div class="sliders-grid">
+          <label class="slider-row">
+            <span>BPM</span>
+            <input type="range" id="ctrl-bpm" min="90" max="140" step="1" value="122" />
+            <output id="out-bpm" dir="ltr">122</output>
+          </label>
+          <label class="slider-row">
+            <span>DJ Filter</span>
+            <input type="range" id="ctrl-filter" min="250" max="16000" step="50" value="9500" />
+            <output id="out-filter" dir="ltr">9.5k</output>
+          </label>
+          <label class="slider-row">
+            <span>Resonance</span>
+            <input type="range" id="ctrl-res" min="0.5" max="12" step="0.1" value="2.2" />
+            <output id="out-res" dir="ltr">2.2</output>
+          </label>
+          <label class="slider-row">
+            <span>Sidechain</span>
+            <input type="range" id="ctrl-sidechain" min="0" max="1" step="0.02" value="0.72" />
+            <output id="out-sidechain" dir="ltr">72%</output>
+          </label>
+          <label class="slider-row">
+            <span>الطاقة</span>
+            <input type="range" id="ctrl-energy" min="0.2" max="1" step="0.02" value="0.85" />
+            <output id="out-energy" dir="ltr">85%</output>
+          </label>
+          <label class="slider-row">
+            <span>Master Vol</span>
+            <input type="range" id="ctrl-master" min="0" max="1.1" step="0.02" value="0.85" />
+            <output id="out-master" dir="ltr">85%</output>
+          </label>
+        </div>
+
+        <div class="select-row">
+          <label for="ctrl-bass-pattern">نمط البيس</label>
+          <select id="ctrl-bass-pattern" dir="ltr">
+            <option value="french_pump">french_pump</option>
+            <option value="disco_octave">disco_octave</option>
+            <option value="slap_syncopated">slap_syncopated</option>
+            <option value="driving_eighth">driving_eighth</option>
+            <option value="warm_sustained">warm_sustained</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Hum-to-Melody & Instrumental Vocoder Shimmer -->
+    <section class="tab-panel" id="panel-hum" role="tabpanel">
+      <div class="panel-section">
+        <div class="section-head">
+          <h2>دندنتك (Hum → Harmony)</h2>
+          <button class="mini-btn rec" id="btn-mic-hum" type="button">● التقاط بالميكروفون</button>
+        </div>
+        <div class="hum-input-row" dir="ltr">
+          <input type="text" id="hum-notes-input" value="A4 C5 D5 E5 G5 E5 D5 C5" placeholder="A4 C5 D5 E5" aria-label="Hum notes" />
+          <button class="mini-btn primary" id="btn-harmonize" type="button">Harmonize</button>
+        </div>
+        <div class="chords-strip" id="chords-strip" dir="ltr"></div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-head">
+          <h2>كيبورد سريع للدندنة</h2>
+          <button class="mini-btn" id="btn-clear-hum" type="button">مسح</button>
+        </div>
+        <div class="mini-keys" id="mini-keys" dir="ltr"></div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-head">
+          <h2>صوت اللحن الآلي (بدون كلمات)</h2>
+        </div>
+        <div class="select-row">
+          <label for="ctrl-lead-synth">السينث</label>
+          <select id="ctrl-lead-synth" dir="ltr">
+            <option value="french_lead">french_lead</option>
+            <option value="vocoder_shimmer">vocoder_shimmer</option>
+            <option value="talkbox_brass">talkbox_brass</option>
+            <option value="glass_pluck">glass_pluck</option>
+            <option value="warm_analog">warm_analog</option>
+          </select>
+        </div>
+        <label class="slider-row">
+          <span>Vocoder Shimmer</span>
+          <input type="range" id="ctrl-vocoder" min="0" max="1" step="0.02" value="0.35" />
+          <output id="out-vocoder" dir="ltr">35%</output>
+        </label>
+        <label class="slider-row">
+          <span>Glide</span>
+          <input type="range" id="ctrl-glide" min="0" max="0.2" step="0.005" value="0.045" />
+          <output id="out-glide" dir="ltr">45ms</output>
+        </label>
+      </div>
+    </section>
+  </aside>
+
+  <!-- Bottom Floating Silent Command Dock -->
+  <form class="command-dock" id="command-form" autocomplete="off">
+    <div class="dock-badge" dir="ltr">HELIUM</div>
+    <input
+      type="text"
+      id="command-input"
+      placeholder="اكتب أمراً فورياً أو JSON أو دندنة… مثال: French house 124 bpm + بيس أوكتاف + ثيم وردي"
+      aria-label="Gemini Helium live command input"
+    />
+    <button type="button" class="dock-mic" id="btn-dock-mic" title="تحدث بالميكروفون (وضع صامت)">🎙</button>
+    <button type="submit" class="dock-send" id="btn-command-send">نفّذ فوراً</button>
+  </form>
+
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
