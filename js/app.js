@@ -6,6 +6,7 @@ import { DiscoVisuals3D, VISUAL_THEMES } from './visuals-3d.js';
 import { HeliumToolExecutor, STUDIO_PRESETS, parseNotesText } from './tools-api.js';
 import { HumDetector } from './hum-detector.js';
 import { VoiceMicController } from './voice-mic.js';
+import { GeminiDirectClient } from './gemini-client.js';
 
 const TRACK_ORDER = ['kick', 'clap', 'hat', 'openhat', 'perc', 'arp'];
 const KEYBOARD_NOTES = ['A4', 'B4', 'C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'C4', 'D4', 'E4', 'G4'];
@@ -20,6 +21,10 @@ const els = {
   micMeterFill: document.getElementById('mic-meter-fill'),
   btnVoiceLang: document.getElementById('btn-voice-lang'),
   btnDockMic: document.getElementById('btn-dock-mic'),
+  geminiApiKey: document.getElementById('gemini-api-key'),
+  btnSaveKey: document.getElementById('btn-save-key'),
+  geminiStatus: document.getElementById('gemini-status'),
+  geminiSilentToggle: document.getElementById('gemini-silent-toggle'),
   readoutBpm: document.getElementById('readout-bpm'),
   readoutKey: document.getElementById('readout-key'),
   readoutChord: document.getElementById('readout-chord'),
@@ -94,6 +99,72 @@ const humDetector = new HumDetector((note, _freq, allNotes) => {
 
 let liveVoiceLevel = 0;
 
+const geminiClient = new GeminiDirectClient();
+
+function syncGeminiStatus() {
+  if (!els.geminiStatus) return;
+  if (geminiClient.isConfigured()) {
+    els.geminiStatus.textContent = geminiClient.silent ? 'GEMINI · SILENT' : 'GEMINI · LIVE';
+    els.geminiStatus.classList.add('connected');
+  } else {
+    els.geminiStatus.textContent = 'LOCAL';
+    els.geminiStatus.classList.remove('connected');
+  }
+}
+
+async function dispatchLiveCommand(raw, source = 'command') {
+  const text = (raw || '').trim();
+  if (!text) return;
+  if (geminiClient.isConfigured() && !text.startsWith('{') && !text.startsWith('[')) {
+    try {
+      showFeedback('⏳ Gemini Helium يعالج الأمر بصمت…');
+      const res = await geminiClient.sendCommand(text, audio.state);
+      if (res.calls.length > 0) {
+        const wantsStop = res.calls.some((c) => c.tool === 'set_transport' && c.args.state === 'stop');
+        if (!wantsStop) await audio.ensureRunning();
+        tools.executeBatch(res.calls, `gemini_${source}`);
+        if (!wantsStop && !audio.isPlaying) {
+          tools.execute('set_transport', { state: 'play' }, 'gemini_auto');
+        }
+      }
+      if (res.summary) showFeedback(res.summary);
+      return;
+    } catch {
+      // Fall back seamlessly to local live-coder parser without interrupting playback
+    }
+  }
+  const { calls, summary } = tools.parseAndBuildCalls(text);
+  if (calls.length > 0) {
+    const wantsStop = calls.some((c) => c.tool === 'set_transport' && c.args.state === 'stop');
+    if (!wantsStop) await audio.ensureRunning();
+    tools.executeBatch(calls, source);
+    if (!wantsStop && !audio.isPlaying) {
+      tools.execute('set_transport', { state: 'play' }, 'auto');
+    }
+  }
+  if (summary) showFeedback(source === 'voice_mic' ? `🎙 ${summary}` : summary);
+}
+
+if (els.geminiApiKey) els.geminiApiKey.value = geminiClient.apiKey;
+if (els.geminiSilentToggle) els.geminiSilentToggle.checked = geminiClient.silent;
+syncGeminiStatus();
+
+els.btnSaveKey?.addEventListener('click', () => {
+  geminiClient.setApiKey(els.geminiApiKey?.value || '');
+  syncGeminiStatus();
+  showFeedback(
+    geminiClient.isConfigured()
+      ? 'تم حفظ مفتاح Gemini — الوضع الصامت مفعّل الآن.'
+      : 'تم مسح المفتاح — يعمل الاستوديو بالوضع المحلي.'
+  );
+});
+
+els.geminiSilentToggle?.addEventListener('change', (e) => {
+  geminiClient.setSilent(e.target.checked);
+  syncGeminiStatus();
+  showFeedback(e.target.checked ? 'تم تفعيل الوضع الصامت.' : 'تم إلغاء الوضع الصامت.');
+});
+
 const voiceMic = new VoiceMicController({
   onLevel: (level) => {
     liveVoiceLevel = level;
@@ -104,18 +175,7 @@ const voiceMic = new VoiceMicController({
   onTranscript: (text, isFinal) => {
     showFeedback(isFinal ? `🎙 «${text}»` : `🎙 ${text}…`);
   },
-  onCommand: async (text) => {
-    const { calls, summary } = tools.parseAndBuildCalls(text);
-    if (calls.length > 0) {
-      const wantsStop = calls.some((c) => c.tool === 'set_transport' && c.args.state === 'stop');
-      if (!wantsStop) await audio.ensureRunning();
-      tools.executeBatch(calls, 'voice_mic');
-      if (!wantsStop && !audio.isPlaying) {
-        tools.execute('set_transport', { state: 'play' }, 'voice_auto');
-      }
-      if (summary) showFeedback(`🎙 ${summary}`);
-    }
-  },
+  onCommand: (text) => dispatchLiveCommand(text, 'voice_mic'),
   onStatus: (msg) => showFeedback(msg),
   onStateChange: (active) => {
     els.btnVoiceMic?.classList.toggle('active', active);
@@ -435,16 +495,7 @@ els.commandForm.addEventListener('submit', async (e) => {
   const raw = els.commandInput.value.trim();
   if (!raw) return;
   els.commandInput.value = '';
-  const { calls, summary } = tools.parseAndBuildCalls(raw);
-  if (calls.length > 0) {
-    const wantsStop = calls.some((c) => c.tool === 'set_transport' && c.args.state === 'stop');
-    if (!wantsStop) await audio.ensureRunning();
-    tools.executeBatch(calls, 'command');
-    if (!wantsStop && !audio.isPlaying) {
-      tools.execute('set_transport', { state: 'play' }, 'auto');
-    }
-  }
-  if (summary) showFeedback(summary);
+  await dispatchLiveCommand(raw, 'command');
 });
 
 // Space bar toggles transport when not typing
